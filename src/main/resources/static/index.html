@@ -1,0 +1,79 @@
+
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>FoodRoute</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+
+<body>
+
+<header>
+    <h1>FoodRoute</h1>
+    <p>Descubre, valora y comparte experiencias gastronómicas</p>
+</header>
+
+<main>
+
+    <h2>¡Tu próxima experiencia gastronómica empieza aquí!</h2>
+
+    <p>
+        Descubre restaurantes, comparte tus experiencias
+        y encuentra nuevos lugares donde comer.
+    </p>
+
+    <section class="restaurantes">
+
+        <h2>Descubre restaurantes</h2>
+
+        <div class="buscador">
+            <label for="buscarCiudad">Buscar por ciudad:</label>
+
+            <input
+                    type="text"
+                    id="buscarCiudad"
+                    placeholder="Escribe Sevilla, Huelva..."
+            >
+        </div>
+
+        <div class="contenedor-restaurantes">
+
+            <!-- Primera tarjeta -->
+            <article class="tarjeta" data-ciudad="sevilla">
+                <h3>La Pizza de Sevilla</h3>
+                <p>Ciudad: Sevilla</p>
+                <p>Tipo: Pizzería</p>
+                <p>Valoración: ⭐⭐⭐⭐⭐</p>
+            </article>
+
+            <!-- Segunda tarjeta -->
+            <article class="tarjeta" data-ciudad="huelva">
+                <h3>El Rincón del Tapeo</h3>
+                <p>Ciudad: Huelva</p>
+                <p>Tipo: Tapas</p>
+                <p>Valoración: ⭐⭐⭐⭐</p>
+            </article>
+
+            <!-- Tercera tarjeta -->
+            <article class="tarjeta" data-ciudad="sevilla">
+                <h3>Burger House</h3>
+                <p>Ciudad: Sevilla</p>
+                <p>Tipo: Hamburguesería</p>
+                <p>Valoración: ⭐⭐⭐⭐⭐</p>
+            </article>
+
+        </div>
+
+    </section>
+
+</main>
+
+<script src="/app.js"></script>
+
+</body>
+</html>

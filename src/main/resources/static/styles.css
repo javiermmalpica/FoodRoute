@@ -1,0 +1,97 @@
+/* Estilos generales de FoodRoute */
+
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    background-color: #fff8f2;
+    color: #333;
+    text-align: center;
+}
+
+/* Cabecera de la web */
+
+header {
+    background-color: #e76f31;
+    color: white;
+    padding: 30px 20px;
+}
+
+/* Contenido principal */
+
+main {
+    padding: 40px 20px;
+}
+
+h1 {
+    font-size: 36px;
+}
+
+h2 {
+    color: #c65422;
+}
+
+p {
+    font-size: 18px;
+    line-height: 1.6;
+}
+
+/* Sección de restaurantes */
+
+.restaurantes {
+    margin-top: 50px;
+}
+
+.contenedor-restaurantes {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin-top: 25px;
+}
+
+/* Tarjetas individuales */
+
+.tarjeta {
+    background-color: white;
+    border-radius: 12px;
+    padding: 25px;
+    width: 250px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    text-align: left;
+}
+
+.tarjeta h3 {
+    color: #e76f31;
+    margin-top: 0;
+}
+
+.tarjeta p {
+    font-size: 16px;
+    margin: 10px 0;
+}
+
+/* Buscador de restaurantes */
+
+.buscador {
+    margin: 25px auto;
+}
+
+.buscador label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+.buscador input {
+    width: 90%;
+    max-width: 350px;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 16px;
+}
+
+.buscador input:focus {
+    outline: 2px solid #e76f31;
+    border-color: #e76f31;
+}
