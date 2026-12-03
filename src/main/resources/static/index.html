@@ -143,6 +143,52 @@
 
     </section>
 
+    <section class="registro" id="seccionResenas">
+
+        <h2>Valora un restaurante</h2>
+
+        <p>Comparte tu experiencia gastronómica con otros usuarios.</p>
+
+        <form id="formResena">
+
+            <div class="campo-formulario">
+                <label for="restauranteResena">Restaurante</label>
+                <select id="restauranteResena" required>
+                    <option value="">Selecciona un restaurante</option>
+                </select>
+            </div>
+
+            <div class="campo-formulario">
+                <label for="puntuacionResena">Puntuación</label>
+                <select id="puntuacionResena" required>
+                    <option value="">Selecciona una puntuación</option>
+                    <option value="1">⭐ 1 estrella</option>
+                    <option value="2">⭐⭐ 2 estrellas</option>
+                    <option value="3">⭐⭐⭐ 3 estrellas</option>
+                    <option value="4">⭐⭐⭐⭐ 4 estrellas</option>
+                    <option value="5">⭐⭐⭐⭐⭐ 5 estrellas</option>
+                </select>
+            </div>
+
+            <div class="campo-formulario">
+                <label for="comentarioResena">Comentario</label>
+                <textarea
+                        id="comentarioResena"
+                        maxlength="1000"
+                        rows="4"
+                        placeholder="Cuéntanos qué te ha parecido..."
+                ></textarea>
+            </div>
+
+            <button type="submit">Publicar reseña</button>
+
+            <p id="mensajeResena" role="status" aria-live="polite"></p>
+
+        </form>
+
+    </section>
+
+
 
 </main>
 

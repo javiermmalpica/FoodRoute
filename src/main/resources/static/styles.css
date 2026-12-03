@@ -148,3 +148,59 @@ p {
 #mensajeRegistro {
     margin-top: 15px;
 }
+
+/* Formulario de reseñas */
+
+.campo-formulario select,
+.campo-formulario textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 15px;
+}
+
+.campo-formulario textarea {
+    resize: vertical;
+}
+
+.campo-formulario select:focus,
+.campo-formulario textarea:focus {
+    outline: 2px solid #e76f2e;
+    outline-offset: 1px;
+}
+
+/* Botón y comentarios de reseñas */
+
+.tarjeta button {
+    background-color: #e76f2e;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    margin-top: 12px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.tarjeta button:hover {
+    background-color: #c65a24;
+}
+
+.lista-resenas {
+    margin-top: 15px;
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: left;
+}
+
+.lista-resenas p {
+    padding: 10px;
+    background-color: #fff5ed;
+    border-radius: 6px;
+}
+
+.lista-resenas[hidden] {
+    display: none;
+}

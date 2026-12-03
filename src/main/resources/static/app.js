@@ -3,6 +3,7 @@ const buscador = document.getElementById("buscarCiudad");
 const contenedor = document.getElementById("listaRestaurantes");
 
 let restaurantes = [];
+let versionBusqueda = 0;
 
 // Obtener los restaurantes desde nuestra API
 async function cargarRestaurantes() {
@@ -26,13 +27,18 @@ async function cargarRestaurantes() {
     }
 }
 
-// Mostrar restaurantes en la página
-function mostrarRestaurantes(lista) {
 
+ // Mostrar restaurantes con valoraciones reales
+
+async function mostrarRestaurantes(lista) {
+
+    const versionActual = ++versionBusqueda;
     contenedor.innerHTML = "";
 
-    lista.forEach(function (restaurante) {
-
+    for (const restaurante of lista) {
+    if (versionActual !== versionBusqueda) {
+        return;
+    }
         const tarjeta = document.createElement("article");
         tarjeta.className = "tarjeta";
 
@@ -45,13 +51,95 @@ function mostrarRestaurantes(lista) {
         const categoria = document.createElement("p");
         categoria.textContent = "Tipo: " + restaurante.categoria;
 
+        const valoracion = document.createElement("p");
+        valoracion.textContent = "Cargando valoración...";
+
         tarjeta.appendChild(titulo);
         tarjeta.appendChild(ciudad);
         tarjeta.appendChild(categoria);
+        tarjeta.appendChild(valoracion);
+
+const botonResenas = document.createElement("button");
+botonResenas.textContent = "Ver reseñas";
+botonResenas.type = "button";
+
+const listaResenas = document.createElement("div");
+listaResenas.className = "lista-resenas";
+listaResenas.hidden = true;
+
+botonResenas.addEventListener("click", async function () {
+
+    if (!listaResenas.hidden) {
+        listaResenas.hidden = true;
+        botonResenas.textContent = "Ver reseñas";
+        return;
+    }
+
+    listaResenas.hidden = false;
+    listaResenas.textContent = "Cargando reseñas...";
+
+    try {
+        const respuesta = await fetch(
+            `/api/resenas/restaurante/${restaurante.id}`
+        );
+
+        if (!respuesta.ok) {
+            throw new Error("No se pudieron cargar las reseñas");
+        }
+
+        const resenas = await respuesta.json();
+        listaResenas.innerHTML = "";
+
+        if (resenas.length === 0) {
+            listaResenas.textContent = "Todavía no hay reseñas.";
+        }
+
+        resenas.forEach(function (resena) {
+            const comentario = document.createElement("p");
+
+            comentario.textContent =
+                resena.usuario + " — " +
+                "⭐ " + resena.puntuacion + "/5: " +
+                (resena.comentario || "Sin comentario");
+
+            listaResenas.appendChild(comentario);
+        });
+
+        botonResenas.textContent = "Ocultar reseñas";
+
+    } catch (error) {
+        listaResenas.textContent = error.message;
+    }
+});
+
+tarjeta.appendChild(botonResenas);
+tarjeta.appendChild(listaResenas);
+
 
         contenedor.appendChild(tarjeta);
-    });
+
+        try {
+            const datos = await obtenerValoracionRestaurante(
+                restaurante.id
+            );
+
+            if (datos.total === 0) {
+                valoracion.textContent = "⭐ Sin valoraciones";
+            } else {
+                valoracion.textContent =
+                    "⭐ " + datos.media.toFixed(1) +
+                    "/5 (" + datos.total + " reseñas)";
+            }
+
+        } catch (error) {
+            valoracion.textContent =
+                "No se pudo cargar la valoración";
+            console.error(error);
+        }
+    }
 }
+
+
 
 // Buscar restaurantes por ciudad
 buscador.addEventListener("input", function () {
@@ -210,3 +298,122 @@ botonLogout.addEventListener("click", async function () {
 // Revisar la sesión al abrir FoodRoute
 comprobarSesion();
 
+ // PUBLICACIÓN DE RESEÑAS
+
+const formularioResena = document.getElementById("formResena");
+const selectorRestaurante = document.getElementById("restauranteResena");
+const mensajeResena = document.getElementById("mensajeResena");
+
+// Cargar los restaurantes desde MySQL mediante nuestra API
+async function cargarRestaurantesResena() {
+    try {
+        const respuesta = await fetch("/api/restaurantes");
+
+        if (!respuesta.ok) {
+            throw new Error("No se pudieron cargar los restaurantes");
+        }
+
+        const restaurantes = await respuesta.json();
+
+        // Limpiar las opciones anteriores
+        selectorRestaurante.innerHTML =
+            '<option value="">Selecciona un restaurante</option>';
+
+        restaurantes.forEach(function (restaurante) {
+            const opcion = document.createElement("option");
+
+            opcion.value = restaurante.id;
+            opcion.textContent =
+                restaurante.nombre + " (" + restaurante.ciudad + ")";
+
+            selectorRestaurante.appendChild(opcion);
+        });
+
+    } catch (error) {
+        mensajeResena.style.color = "red";
+        mensajeResena.textContent = error.message;
+    }
+}
+
+// Enviar una nueva reseña al backend
+formularioResena.addEventListener("submit", async function (evento) {
+
+    evento.preventDefault();
+
+    const restauranteId = Number(selectorRestaurante.value);
+    const puntuacion = Number(
+        document.getElementById("puntuacionResena").value
+    );
+    const comentario =
+        document.getElementById("comentarioResena").value.trim();
+
+    mensajeResena.style.color = "#333";
+    mensajeResena.textContent = "Publicando reseña...";
+
+    try {
+        const respuesta = await fetch("/api/resenas", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                restauranteId: restauranteId,
+                puntuacion: puntuacion,
+                comentario: comentario
+            })
+        });
+
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok) {
+            throw new Error(
+                resultado.error || "No se pudo publicar la reseña"
+            );
+        }
+
+        mensajeResena.style.color = "green";
+        mensajeResena.textContent = resultado.mensaje;
+
+        formularioResena.reset();
+
+    } catch (error) {
+        mensajeResena.style.color = "red";
+        mensajeResena.textContent = error.message;
+    }
+});
+
+// Cargar la lista de restaurantes al abrir FoodRoute
+cargarRestaurantesResena();
+
+
+// OBTENER VALORACIONES REALES
+
+async function obtenerValoracionRestaurante(restauranteId) {
+
+    const respuesta = await fetch(
+        `/api/resenas/restaurante/${restauranteId}`
+    );
+
+    if (!respuesta.ok) {
+        throw new Error("No se pudieron cargar las valoraciones");
+    }
+
+    const resenas = await respuesta.json();
+
+    if (resenas.length === 0) {
+        return {
+            media: null,
+            total: 0
+        };
+    }
+
+    const suma = resenas.reduce(
+        (total, resena) => total + resena.puntuacion,
+        0
+    );
+
+    return {
+        media: suma / resenas.length,
+        total: resenas.length
+    };
+}
