@@ -46,6 +46,104 @@
 
     </section>
 
+    <section class="registro" id="registro">
+        <h2>Únete a FoodRoute</h2>
+
+        <p>
+            Crea tu cuenta para compartir tus experiencias
+            gastronómicas y valorar restaurantes.
+        </p>
+
+        <form id="formRegistro">
+
+            <div class="campo-formulario">
+                <label for="nombreRegistro">Nombre</label>
+                <input
+                        type="text"
+                        id="nombreRegistro"
+                        name="nombre"
+                        maxlength="100"
+                        required
+                >
+            </div>
+
+            <div class="campo-formulario">
+                <label for="emailRegistro">Correo electrónico</label>
+                <input
+                        type="email"
+                        id="emailRegistro"
+                        name="email"
+                        maxlength="150"
+                        required
+                >
+            </div>
+
+            <div class="campo-formulario">
+                <label for="passwordRegistro">Contraseña</label>
+                <input
+                        type="password"
+                        id="passwordRegistro"
+                        name="password"
+                        minlength="8"
+                        maxlength="72"
+                        autocomplete="new-password"
+                        required
+                >
+            </div>
+
+            <button type="submit">Crear cuenta</button>
+
+            <p id="mensajeRegistro" role="status" aria-live="polite"></p>
+
+        </form>
+    </section>
+
+    <section class="registro" id="inicioSesion">
+
+        <h2>Inicia sesión en FoodRoute</h2>
+
+        <p>Accede a tu cuenta para compartir tus experiencias.</p>
+
+        <form id="formLogin">
+
+            <div class="campo-formulario">
+                <label for="emailLogin">Correo electrónico</label>
+                <input
+                        type="email"
+                        id="emailLogin"
+                        name="email"
+                        autocomplete="username"
+                        required
+                >
+            </div>
+
+            <div class="campo-formulario">
+                <label for="passwordLogin">Contraseña</label>
+                <input
+                        type="password"
+                        id="passwordLogin"
+                        name="password"
+                        autocomplete="current-password"
+                        required
+                >
+            </div>
+
+            <button type="submit">Iniciar sesión</button>
+
+            <p id="mensajeLogin" role="status" aria-live="polite"></p>
+
+        </form>
+
+        <div id="panelSesion" hidden>
+            <p>Has iniciado sesión en FoodRoute.</p>
+            <button type="button" id="botonLogout">
+                Cerrar sesión
+            </button>
+        </div>
+
+    </section>
+
+
 </main>
 
 <script src="/app.js"></script>

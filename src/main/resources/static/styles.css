@@ -95,3 +95,56 @@ p {
     outline: 2px solid #e76f31;
     border-color: #e76f31;
 }
+
+/* Formulario de registro */
+
+.registro {
+    max-width: 450px;
+    margin: 70px auto;
+    padding: 30px;
+    background-color: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    text-align: center;
+}
+
+.registro h2 {
+    color: #c65a24;
+}
+
+.campo-formulario {
+    margin: 20px 0;
+    text-align: left;
+}
+
+.campo-formulario label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: bold;
+}
+
+.campo-formulario input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    box-sizing: border-box;
+}
+
+.registro button {
+    background-color: #e76f2e;
+    color: white;
+    border: none;
+    padding: 12px 25px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+.registro button:hover {
+    background-color: #c65a24;
+}
+
+#mensajeRegistro {
+    margin-top: 15px;
+}
