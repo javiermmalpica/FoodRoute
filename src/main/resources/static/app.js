@@ -128,7 +128,8 @@ tarjeta.appendChild(listaResenas);
             } else {
                 valoracion.textContent =
                     "⭐ " + datos.media.toFixed(1) +
-                    "/5 (" + datos.total + " reseñas)";
+                    "/5 (" + datos.total + " " +
+                    (datos.total === 1 ? "reseña" : "reseñas") + ")";
             }
 
         } catch (error) {
