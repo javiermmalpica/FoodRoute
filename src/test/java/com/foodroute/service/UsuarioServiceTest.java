@@ -26,6 +26,13 @@ import com.foodroute.dto.LoginUsuarioRequest;
 
 import java.util.Optional;
 
+import com.foodroute.dto.PerfilUsuarioResponse;
+import com.foodroute.dto.ActualizarPerfilRequest;
+
+import java.time.LocalDateTime;
+
+import static org.junit.jupiter.api.Assertions.assertNull;
+
 @ExtendWith(MockitoExtension.class)
 class UsuarioServiceTest {
 
@@ -384,5 +391,321 @@ class UsuarioServiceTest {
 
         // 4. Comprobar que no se accede al repositorio
         verifyNoInteractions(usuarioRepository);
+    }
+
+    // PRUEBAS DEL MÓDULO DE PERFILES
+
+    @Test
+    void obtenerPerfilCorrectamente() {
+
+        // 1. Preparar los datos de prueba
+        Usuario usuario = mock(Usuario.class);
+
+        LocalDateTime fechaRegistro =
+                LocalDateTime.of(2026, 12, 16, 10, 0);
+
+        when(usuario.getId()).thenReturn(1L);
+        when(usuario.getNombre()).thenReturn("Usuario Test");
+        when(usuario.getEmail()).thenReturn("test@example.com");
+        when(usuario.getCiudad()).thenReturn("Sevilla");
+        when(usuario.getFechaRegistro()).thenReturn(fechaRegistro);
+
+        // 2. Simular la búsqueda del usuario
+        when(usuarioRepository.findById(1L))
+                .thenReturn(Optional.of(usuario));
+
+        // 3. Ejecutar el método
+        PerfilUsuarioResponse resultado =
+                usuarioService.obtenerPerfil(1L);
+
+        // 4. Comprobar los datos devueltos
+        assertEquals(1L, resultado.id());
+        assertEquals("Usuario Test", resultado.nombre());
+        assertEquals("test@example.com", resultado.email());
+        assertEquals("Sevilla", resultado.ciudad());
+        assertEquals(fechaRegistro, resultado.fechaRegistro());
+
+        // 5. Verificar las llamadas realizadas
+        verify(usuarioRepository).findById(1L);
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+        verify(usuario, never()).getPasswordHash();
+    }
+
+    @Test
+    void obtenerPerfilConIdNulo() {
+
+        // 1. Ejecutar y comprobar la excepción
+        IllegalArgumentException excepcion = assertThrows(
+                IllegalArgumentException.class,
+                () -> usuarioService.obtenerPerfil(null)
+        );
+
+        // 2. Comprobar el mensaje de error
+        assertEquals(
+                "El identificador del usuario es obligatorio",
+                excepcion.getMessage()
+        );
+
+        // 3. Comprobar que no se accede al repositorio
+        verifyNoInteractions(usuarioRepository);
+    }
+
+    @Test
+    void obtenerPerfilConUsuarioInexistente() {
+
+        // 1. Simular que el usuario no existe
+        when(usuarioRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        // 2. Ejecutar y comprobar la excepción
+        IllegalArgumentException excepcion = assertThrows(
+                IllegalArgumentException.class,
+                () -> usuarioService.obtenerPerfil(999L)
+        );
+
+        // 3. Comprobar el mensaje de error
+        assertEquals(
+                "El usuario no existe",
+                excepcion.getMessage()
+        );
+
+        // 4. Verificar las llamadas al repositorio
+        verify(usuarioRepository).findById(999L);
+
+        verify(usuarioRepository, never())
+                .save(any(Usuario.class));
+    }
+
+    @Test
+    void actualizarPerfilCorrectamente() {
+
+        // 1. Preparar los datos de actualización
+        ActualizarPerfilRequest datos =
+                new ActualizarPerfilRequest(
+                        "  Usuario Actualizado  ",
+                        "  Huelva  "
+                );
+
+        // 2. Preparar el usuario existente
+        Usuario usuario = new Usuario();
+
+        usuario.setNombre("Usuario Original");
+        usuario.setEmail("test@example.com");
+        usuario.setCiudad("Sevilla");
+        usuario.setPasswordHash("hashDePrueba");
+
+        // 3. Configurar el repositorio simulado
+        when(usuarioRepository.findById(1L))
+                .thenReturn(Optional.of(usuario));
+
+        when(usuarioRepository.save(usuario))
+                .thenReturn(usuario);
+
+        // 4. Ejecutar la actualización
+        PerfilUsuarioResponse resultado =
+                usuarioService.actualizarPerfil(1L, datos);
+
+        // 5. Comprobar los datos actualizados
+        assertEquals("Usuario Actualizado", resultado.nombre());
+        assertEquals("Huelva", resultado.ciudad());
+        assertEquals("test@example.com", resultado.email());
+
+        // 6. Comprobar los datos de la entidad
+        assertEquals("Usuario Actualizado", usuario.getNombre());
+        assertEquals("Huelva", usuario.getCiudad());
+
+        // 7. Comprobar que los datos protegidos no cambian
+        assertEquals("test@example.com", usuario.getEmail());
+        assertEquals("hashDePrueba", usuario.getPasswordHash());
+
+        // 8. Verificar las llamadas al repositorio
+        verify(usuarioRepository).findById(1L);
+        verify(usuarioRepository).save(usuario);
+    }
+
+    @Test
+    void actualizarPerfilConIdNulo() {
+
+        ActualizarPerfilRequest datos =
+                new ActualizarPerfilRequest("Usuario Test", "Sevilla");
+
+        IllegalArgumentException excepcion = assertThrows(
+                IllegalArgumentException.class,
+                () -> usuarioService.actualizarPerfil(null, datos)
+        );
+
+        assertEquals(
+                "Faltan datos obligatorios",
+                excepcion.getMessage()
+        );
+
+        verifyNoInteractions(usuarioRepository);
+    }
+
+    @Test
+    void actualizarPerfilConDatosNulos() {
+
+        IllegalArgumentException excepcion = assertThrows(
+                IllegalArgumentException.class,
+                () -> usuarioService.actualizarPerfil(1L, null)
+        );
+
+        assertEquals(
+                "Faltan datos obligatorios",
+                excepcion.getMessage()
+        );
+
+        verifyNoInteractions(usuarioRepository);
+    }
+
+    @Test
+    void actualizarPerfilConNombreNulo() {
+
+        ActualizarPerfilRequest datos =
+                new ActualizarPerfilRequest(null, "Sevilla");
+
+        IllegalArgumentException excepcion = assertThrows(
+                IllegalArgumentException.class,
+                () -> usuarioService.actualizarPerfil(1L, datos)
+        );
+
+        assertEquals(
+                "Faltan datos obligatorios",
+                excepcion.getMessage()
+        );
+
+        verifyNoInteractions(usuarioRepository);
+    }
+
+    @Test
+    void actualizarPerfilConNombreVacio() {
+
+        ActualizarPerfilRequest datos =
+                new ActualizarPerfilRequest("   ", "Sevilla");
+
+        IllegalArgumentException excepcion = assertThrows(
+                IllegalArgumentException.class,
+                () -> usuarioService.actualizarPerfil(1L, datos)
+        );
+
+        assertEquals(
+                "El nombre debe tener entre 1 y 100 caracteres",
+                excepcion.getMessage()
+        );
+
+        verifyNoInteractions(usuarioRepository);
+    }
+
+    @Test
+    void actualizarPerfilConNombreDemasiadoLargo() {
+
+        ActualizarPerfilRequest datos =
+                new ActualizarPerfilRequest(
+                        "a".repeat(101),
+                        "Sevilla"
+                );
+
+        IllegalArgumentException excepcion = assertThrows(
+                IllegalArgumentException.class,
+                () -> usuarioService.actualizarPerfil(1L, datos)
+        );
+
+        assertEquals(
+                "El nombre debe tener entre 1 y 100 caracteres",
+                excepcion.getMessage()
+        );
+
+        verifyNoInteractions(usuarioRepository);
+    }
+
+    @Test
+    void actualizarPerfilConCiudadDemasiadoLarga() {
+
+        ActualizarPerfilRequest datos =
+                new ActualizarPerfilRequest(
+                        "Usuario Test",
+                        "a".repeat(101)
+                );
+
+        IllegalArgumentException excepcion = assertThrows(
+                IllegalArgumentException.class,
+                () -> usuarioService.actualizarPerfil(1L, datos)
+        );
+
+        assertEquals(
+                "La ciudad no puede superar 100 caracteres",
+                excepcion.getMessage()
+        );
+
+        verifyNoInteractions(usuarioRepository);
+    }
+
+    @Test
+    void actualizarPerfilConCiudadVacia() {
+
+        // 1. Preparar los datos de actualización
+        ActualizarPerfilRequest datos =
+                new ActualizarPerfilRequest("Usuario Test", "   ");
+
+        // 2. Preparar el usuario existente
+        Usuario usuario = new Usuario();
+
+        usuario.setNombre("Usuario Test");
+        usuario.setEmail("test@example.com");
+        usuario.setCiudad("Sevilla");
+
+        // 3. Configurar el repositorio simulado
+        when(usuarioRepository.findById(1L))
+                .thenReturn(Optional.of(usuario));
+
+        when(usuarioRepository.save(usuario))
+                .thenReturn(usuario);
+
+        // 4. Ejecutar la actualización
+        PerfilUsuarioResponse resultado =
+                usuarioService.actualizarPerfil(1L, datos);
+
+        // 5. Comprobar que la ciudad se elimina
+        assertNull(resultado.ciudad());
+        assertNull(usuario.getCiudad());
+
+        assertEquals("Usuario Test", resultado.nombre());
+
+        // 6. Verificar las llamadas al repositorio
+        verify(usuarioRepository).findById(1L);
+        verify(usuarioRepository).save(usuario);
+    }
+
+    @Test
+    void actualizarPerfilConUsuarioInexistente() {
+
+        // 1. Preparar los datos
+        ActualizarPerfilRequest datos =
+                new ActualizarPerfilRequest(
+                        "Usuario Test",
+                        "Sevilla"
+                );
+
+        // 2. Simular que el usuario no existe
+        when(usuarioRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        // 3. Ejecutar y comprobar la excepción
+        IllegalArgumentException excepcion = assertThrows(
+                IllegalArgumentException.class,
+                () -> usuarioService.actualizarPerfil(999L, datos)
+        );
+
+        // 4. Comprobar el mensaje de error
+        assertEquals(
+                "El usuario no existe",
+                excepcion.getMessage()
+        );
+
+        // 5. Verificar las llamadas al repositorio
+        verify(usuarioRepository).findById(999L);
+
+        verify(usuarioRepository, never())
+                .save(any(Usuario.class));
     }
 }

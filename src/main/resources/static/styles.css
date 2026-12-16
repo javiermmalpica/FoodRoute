@@ -204,3 +204,202 @@ p {
 .lista-resenas[hidden] {
     display: none;
 }
+/* Botones del panel de sesión */
+
+.acciones-sesion {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+/* Sección del perfil de usuario */
+
+.perfil {
+    max-width: 750px;
+    text-align: left;
+}
+
+.perfil[hidden] {
+    display: none;
+}
+
+.cabecera-perfil {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.cabecera-perfil h2 {
+    margin: 0;
+}
+
+#botonCerrarPerfil {
+    background-color: #666;
+}
+
+#botonCerrarPerfil:hover {
+    background-color: #444;
+}
+
+/* Información personal del usuario */
+
+.informacion-perfil {
+    background-color: #fff5ed;
+    border-left: 5px solid #e76f31;
+    border-radius: 10px;
+    padding: 25px;
+    margin: 25px 0;
+    overflow-wrap: anywhere;
+}
+
+.informacion-perfil h3 {
+    color: #c65422;
+    font-size: 24px;
+    margin: 0 0 10px;
+}
+
+.informacion-perfil p {
+    font-size: 15px;
+    margin: 5px 0;
+}
+
+/* Estadísticas personales */
+
+.estadisticas-perfil {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    margin: 25px 0;
+}
+
+.tarjeta-estadistica {
+    background-color: #fff8f2;
+    border: 1px solid #f1d5c3;
+    border-radius: 12px;
+    padding: 25px 15px;
+    text-align: center;
+}
+
+.valor-estadistica {
+    display: block;
+    font-size: 30px;
+    font-weight: bold;
+    color: #c65422;
+    margin-bottom: 8px;
+}
+
+.etiqueta-estadistica {
+    display: block;
+    font-size: 14px;
+    color: #666;
+}
+
+/* Formulario de edición del perfil */
+
+#formPerfil {
+    margin-bottom: 30px;
+}
+
+#formPerfil input {
+    font-size: 16px;
+}
+
+#formPerfil input:focus {
+    outline: 2px solid #e76f31;
+    outline-offset: 1px;
+}
+
+#formPerfil input[readonly] {
+    background-color: #f2f2f2;
+    color: #666;
+    cursor: default;
+}
+
+#mensajePerfil {
+    font-size: 15px;
+    margin-top: 15px;
+}
+
+/* Reseñas propias del usuario */
+
+.resenas-perfil {
+    border-top: 1px solid #ddd;
+    padding-top: 25px;
+    margin-top: 35px;
+}
+
+.lista-resenas-perfil {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-top: 20px;
+}
+
+.tarjeta-resena-perfil {
+    background-color: #fff8f2;
+    border: 1px solid #f1d5c3;
+    border-radius: 10px;
+    padding: 20px;
+    overflow-wrap: anywhere;
+}
+
+.tarjeta-resena-perfil h4 {
+    color: #c65422;
+    font-size: 18px;
+    margin: 0 0 10px;
+}
+
+.tarjeta-resena-perfil p {
+    font-size: 15px;
+    margin: 10px 0;
+}
+
+.estrellas-resena-perfil {
+    color: #a66b00;
+    font-size: 20px;
+    letter-spacing: 2px;
+}
+
+.fecha-resena-perfil {
+    color: #666;
+    font-size: 13px;
+}
+
+#mensajeResenasPerfil {
+    color: #666;
+    font-size: 15px;
+}
+
+/* Diseño adaptable a dispositivos móviles */
+
+@media (max-width: 600px) {
+
+    .perfil {
+        padding: 20px;
+    }
+
+    .estadisticas-perfil {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .cabecera-perfil {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .cabecera-perfil h2 {
+        text-align: center;
+    }
+
+    .acciones-sesion button {
+        width: 100%;
+    }
+
+    #formPerfil button {
+        width: 100%;
+    }
+}

@@ -14,6 +14,9 @@ import com.foodroute.dto.LoginUsuarioRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
+import com.foodroute.dto.PerfilUsuarioResponse;
+import com.foodroute.dto.ActualizarPerfilRequest;
+
 @RestController
 @RequestMapping("/api/usuarios")
 public class UsuarioController {
@@ -111,6 +114,73 @@ public class UsuarioController {
                 "autenticado", true,
                 "usuarioId", usuarioId
         ));
+    }
+
+    @GetMapping("/perfil")
+    public ResponseEntity<?> obtenerPerfil(
+            HttpServletRequest request) {
+
+        HttpSession sesion = request.getSession(false);
+
+        // Comprobar si el usuario está autenticado
+        if (sesion == null ||
+                sesion.getAttribute("usuarioId") == null) {
+
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of(
+                            "error", "Debes iniciar sesión"
+                    ));
+        }
+
+        // Obtener el identificador desde la sesión
+        Long usuarioId = (Long) sesion.getAttribute("usuarioId");
+
+        try {
+
+            PerfilUsuarioResponse perfil =
+                    usuarioService.obtenerPerfil(usuarioId);
+
+            return ResponseEntity.ok(perfil);
+
+        } catch (IllegalArgumentException e) {
+
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/perfil")
+    public ResponseEntity<?> actualizarPerfil(
+            @RequestBody ActualizarPerfilRequest datos,
+            HttpServletRequest request) {
+
+        HttpSession sesion = request.getSession(false);
+
+        // Comprobar si el usuario está autenticado
+        if (sesion == null ||
+                sesion.getAttribute("usuarioId") == null) {
+
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of(
+                            "error", "Debes iniciar sesión"
+                    ));
+        }
+
+        // Obtener el identificador desde la sesión
+        Long usuarioId = (Long) sesion.getAttribute("usuarioId");
+
+        try {
+
+            PerfilUsuarioResponse perfil =
+                    usuarioService.actualizarPerfil(usuarioId, datos);
+
+            return ResponseEntity.ok(perfil);
+
+        } catch (IllegalArgumentException e) {
+
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", e.getMessage()));
+        }
     }
 
 }

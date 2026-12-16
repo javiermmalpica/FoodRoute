@@ -8,6 +8,10 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import com.foodroute.dto.LoginUsuarioRequest;
 
+import com.foodroute.dto.PerfilUsuarioResponse;
+import com.foodroute.dto.ActualizarPerfilRequest;
+import org.springframework.transaction.annotation.Transactional;
+
 @Service
 public class UsuarioService {
 
@@ -89,6 +93,85 @@ public class UsuarioService {
         }
 
         return usuario.getId();
+    }
+
+    private PerfilUsuarioResponse convertirAPerfilResponse(Usuario usuario) {
+
+        return new PerfilUsuarioResponse(
+                usuario.getId(),
+                usuario.getNombre(),
+                usuario.getEmail(),
+                usuario.getCiudad(),
+                usuario.getFechaRegistro()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public PerfilUsuarioResponse obtenerPerfil(Long usuarioId) {
+
+        if (usuarioId == null) {
+            throw new IllegalArgumentException(
+                    "El identificador del usuario es obligatorio");
+        }
+
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "El usuario no existe"));
+
+        return convertirAPerfilResponse(usuario);
+    }
+
+    @Transactional
+    public PerfilUsuarioResponse actualizarPerfil(
+            Long usuarioId,
+            ActualizarPerfilRequest datos) {
+
+        // Validar los datos obligatorios
+        if (usuarioId == null || datos == null ||
+                datos.nombre() == null) {
+            throw new IllegalArgumentException(
+                    "Faltan datos obligatorios");
+        }
+
+        // Normalizar el nombre
+        String nombre = datos.nombre().trim();
+
+        // Validar el nombre
+        if (nombre.isEmpty() || nombre.length() > 100) {
+            throw new IllegalArgumentException(
+                    "El nombre debe tener entre 1 y 100 caracteres");
+        }
+
+        // Normalizar y validar la ciudad
+        String ciudad = datos.ciudad();
+
+        if (ciudad != null) {
+            ciudad = ciudad.trim();
+
+            if (ciudad.length() > 100) {
+                throw new IllegalArgumentException(
+                        "La ciudad no puede superar 100 caracteres");
+            }
+
+            if (ciudad.isEmpty()) {
+                ciudad = null;
+            }
+        }
+
+        // Buscar el usuario en la base de datos
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "El usuario no existe"));
+
+        // Actualizar los campos permitidos
+        usuario.setNombre(nombre);
+        usuario.setCiudad(ciudad);
+
+        // Guardar los cambios
+        Usuario actualizado = usuarioRepository.save(usuario);
+
+        // Devolver el perfil actualizado
+        return convertirAPerfilResponse(actualizado);
     }
 
 }

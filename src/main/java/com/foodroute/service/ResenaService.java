@@ -11,8 +11,11 @@ import com.foodroute.repository.UsuarioRepository;
 
 import org.springframework.stereotype.Service;
 import com.foodroute.dto.ResenaResponse;
+
 import java.util.List;
+
 import org.springframework.transaction.annotation.Transactional;
+import com.foodroute.dto.ResenaPropiaResponse;
 
 @Service
 public class ResenaService {
@@ -98,6 +101,37 @@ public class ResenaService {
                         resena.getId(),
                         resena.getUsuario().getNombre(),
                         resena.getRestaurante().getId(),
+                        resena.getPuntuacion(),
+                        resena.getComentario(),
+                        resena.getFechaPublicacion()
+                ))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ResenaPropiaResponse> obtenerResenasPropias(
+            Long usuarioId) {
+
+        // Validar el identificador del usuario
+        if (usuarioId == null) {
+            throw new IllegalArgumentException(
+                    "El identificador del usuario es obligatorio");
+        }
+
+        // Comprobar que el usuario existe
+        if (!usuarioRepository.existsById(usuarioId)) {
+            throw new IllegalArgumentException(
+                    "El usuario no existe");
+        }
+
+        // Recuperar y convertir las reseñas propias
+        return resenaRepository
+                .findByUsuarioIdOrderByFechaPublicacionDesc(usuarioId)
+                .stream()
+                .map(resena -> new ResenaPropiaResponse(
+                        resena.getId(),
+                        resena.getRestaurante().getId(),
+                        resena.getRestaurante().getNombre(),
                         resena.getPuntuacion(),
                         resena.getComentario(),
                         resena.getFechaPublicacion()

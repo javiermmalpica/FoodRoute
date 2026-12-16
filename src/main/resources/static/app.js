@@ -246,8 +246,13 @@ const botonLogout = document.getElementById("botonLogout");
 
 // Mostrar la interfaz según la sesión
 function actualizarInterfazSesion(autenticado) {
+
     formularioLogin.hidden = autenticado;
     panelSesion.hidden = !autenticado;
+
+    if (!autenticado) {
+        limpiarPerfil();
+    }
 }
 
 // Comprobar si existe una sesión al cargar la página
@@ -450,3 +455,350 @@ async function obtenerValoracionRestaurante(restauranteId) {
         total: resenas.length
     };
 }
+
+// PERFIL DE USUARIO
+
+const botonPerfil = document.getElementById("botonPerfil");
+const botonCerrarPerfil = document.getElementById("botonCerrarPerfil");
+const seccionPerfil = document.getElementById("seccionPerfil");
+
+const formularioPerfil = document.getElementById("formPerfil");
+const mensajePerfil = document.getElementById("mensajePerfil");
+
+// Datos personales
+
+const nombrePerfil = document.getElementById("nombrePerfil");
+const emailPerfil = document.getElementById("emailPerfil");
+const ciudadPerfil = document.getElementById("ciudadPerfil");
+
+// Cabecera del perfil
+
+const nombrePerfilCabecera = document.getElementById("nombrePerfilCabecera");
+const ciudadPerfilCabecera = document.getElementById("ciudadPerfilCabecera");
+const fechaRegistroPerfil = document.getElementById("fechaRegistroPerfil");
+
+// Estadísticas personales
+
+const totalResenasPerfil = document.getElementById("totalResenasPerfil");
+const mediaResenasPerfil = document.getElementById("mediaResenasPerfil");
+
+// Reseñas propias
+
+const listaResenasPerfil = document.getElementById("listaResenasPerfil");
+const mensajeResenasPerfil = document.getElementById("mensajeResenasPerfil");
+
+// Mostrar los datos personales del usuario
+
+function mostrarDatosPerfil(perfil) {
+
+    nombrePerfil.value = perfil.nombre;
+    emailPerfil.value = perfil.email;
+    ciudadPerfil.value = perfil.ciudad || "";
+
+    nombrePerfilCabecera.textContent = perfil.nombre;
+
+    ciudadPerfilCabecera.textContent =
+        perfil.ciudad || "Ciudad no especificada";
+
+    if (perfil.fechaRegistro) {
+
+        const fecha = new Date(perfil.fechaRegistro);
+
+        fechaRegistroPerfil.textContent =
+            "Miembro desde el " +
+            fecha.toLocaleDateString("es-ES");
+
+    } else {
+
+        fechaRegistroPerfil.textContent =
+            "Fecha de registro no disponible";
+    }
+}
+
+// Obtener el perfil desde la API REST
+
+async function cargarPerfil() {
+
+    const respuesta = await fetch("/api/usuarios/perfil", {
+        cache: "no-store",
+        credentials: "same-origin"
+    });
+
+    if (respuesta.status === 401) {
+
+        actualizarInterfazSesion(false);
+
+        throw new Error("Debes iniciar sesión");
+    }
+
+    if (!respuesta.ok) {
+
+        throw new Error("No se pudo cargar el perfil");
+    }
+
+    const perfil = await respuesta.json();
+
+    mostrarDatosPerfil(perfil);
+}
+
+// Actualizar los datos personales del usuario
+
+formularioPerfil.addEventListener("submit", async function (evento) {
+
+    evento.preventDefault();
+
+    const nombre = nombrePerfil.value.trim();
+    const ciudad = ciudadPerfil.value.trim();
+
+    mensajePerfil.style.color = "#333";
+    mensajePerfil.textContent = "Guardando cambios...";
+
+    try {
+
+        const respuesta = await fetchConCsrf("/api/usuarios/perfil", {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                nombre: nombre,
+                ciudad: ciudad
+            })
+        });
+
+        if (respuesta.status === 401) {
+            actualizarInterfazSesion(false);
+            throw new Error("Debes iniciar sesión");
+        }
+
+        const resultado = await respuesta.json().catch(() => ({}));
+
+        if (!respuesta.ok) {
+            throw new Error(
+                resultado.error || "No se pudo actualizar el perfil"
+            );
+        }
+
+        mostrarDatosPerfil(resultado);
+
+        mensajePerfil.style.color = "green";
+        mensajePerfil.textContent =
+            "Perfil actualizado correctamente.";
+
+    } catch (error) {
+
+        mensajePerfil.style.color = "red";
+        mensajePerfil.textContent = error.message;
+    }
+});
+
+// Calcular y mostrar las estadísticas del perfil
+
+function mostrarEstadisticasPerfil(resenas) {
+
+    totalResenasPerfil.textContent = resenas.length;
+
+    if (resenas.length === 0) {
+
+        mediaResenasPerfil.textContent = "—";
+        return;
+    }
+
+    const suma = resenas.reduce(
+        (total, resena) => total + resena.puntuacion,
+        0
+    );
+
+    const media = suma / resenas.length;
+
+    mediaResenasPerfil.textContent =
+        media.toFixed(1).replace(".", ",") + " / 5";
+}
+
+// Mostrar las reseñas propias del usuario
+
+function mostrarResenasPropias(resenas) {
+
+    // Limpiar el contenido anterior
+    listaResenasPerfil.replaceChildren();
+    mensajeResenasPerfil.textContent = "";
+
+    // Actualizar las estadísticas personales
+    mostrarEstadisticasPerfil(resenas);
+
+    // Comprobar si el usuario tiene reseñas
+    if (resenas.length === 0) {
+
+        mensajeResenasPerfil.textContent =
+            "Todavía no has publicado ninguna reseña.";
+
+        return;
+    }
+
+    // Crear una tarjeta para cada reseña
+    resenas.forEach(function (resena) {
+
+        const tarjeta = document.createElement("article");
+        tarjeta.className = "tarjeta-resena-perfil";
+
+        const titulo = document.createElement("h4");
+        titulo.textContent = resena.nombreRestaurante;
+
+        const estrellas = document.createElement("div");
+        estrellas.className = "estrellas-resena-perfil";
+
+        estrellas.textContent =
+            "★".repeat(resena.puntuacion) +
+            "☆".repeat(5 - resena.puntuacion) +
+            " " + resena.puntuacion + "/5";
+
+        const comentario = document.createElement("p");
+
+        comentario.textContent =
+            resena.comentario || "Sin comentario";
+
+        const fecha = document.createElement("span");
+        fecha.className = "fecha-resena-perfil";
+
+        fecha.textContent = resena.fechaPublicacion
+            ? new Date(resena.fechaPublicacion)
+                .toLocaleDateString("es-ES")
+            : "Fecha no disponible";
+
+        // Incorporar los elementos a la tarjeta
+        tarjeta.appendChild(titulo);
+        tarjeta.appendChild(estrellas);
+        tarjeta.appendChild(comentario);
+        tarjeta.appendChild(fecha);
+
+        // Incorporar la tarjeta al listado
+        listaResenasPerfil.appendChild(tarjeta);
+    });
+}
+
+// Obtener las reseñas propias desde la API REST
+
+async function cargarResenasPropias() {
+
+    mensajeResenasPerfil.style.color = "#666";
+    mensajeResenasPerfil.textContent = "Cargando tus reseñas...";
+
+    listaResenasPerfil.replaceChildren();
+
+    try {
+
+        const respuesta = await fetch("/api/resenas/mis-resenas", {
+            cache: "no-store",
+            credentials: "same-origin"
+        });
+
+        if (respuesta.status === 401) {
+
+            actualizarInterfazSesion(false);
+
+            throw new Error("Debes iniciar sesión");
+        }
+
+        if (!respuesta.ok) {
+
+            throw new Error("No se pudieron cargar tus reseñas");
+        }
+
+        const resenas = await respuesta.json();
+
+        mostrarResenasPropias(resenas);
+
+    } catch (error) {
+
+        listaResenasPerfil.replaceChildren();
+
+        totalResenasPerfil.textContent = "—";
+        mediaResenasPerfil.textContent = "—";
+
+        mensajeResenasPerfil.style.color = "red";
+        mensajeResenasPerfil.textContent = error.message;
+    }
+}
+
+// Limpiar y ocultar los datos del perfil
+
+function limpiarPerfil() {
+
+    seccionPerfil.hidden = true;
+
+    formularioPerfil.reset();
+
+    nombrePerfil.value = "";
+    emailPerfil.value = "";
+    ciudadPerfil.value = "";
+
+    nombrePerfilCabecera.textContent = "";
+    ciudadPerfilCabecera.textContent = "";
+    fechaRegistroPerfil.textContent = "";
+
+    totalResenasPerfil.textContent = "0";
+    mediaResenasPerfil.textContent = "—";
+
+    listaResenasPerfil.replaceChildren();
+
+    mensajePerfil.textContent = "";
+    mensajeResenasPerfil.textContent = "";
+
+}
+
+// Abrir el perfil del usuario
+
+botonPerfil.addEventListener("click", async function () {
+
+    limpiarPerfil();
+
+    mensajePerfil.style.color = "#333";
+    mensajePerfil.textContent = "Cargando perfil...";
+
+    botonPerfil.disabled = true;
+
+    try {
+
+        await cargarPerfil();
+
+        if (panelSesion.hidden) {
+            limpiarPerfil();
+            return;
+        }
+
+        seccionPerfil.hidden = false;
+
+        mensajePerfil.textContent = "";
+
+        await cargarResenasPropias();
+
+        if (panelSesion.hidden) {
+            limpiarPerfil();
+            return;
+        }
+
+        seccionPerfil.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+
+    } catch (error) {
+
+        if (!panelSesion.hidden) {
+            seccionPerfil.hidden = false;
+            mensajePerfil.style.color = "red";
+            mensajePerfil.textContent = error.message;
+        }
+
+    } finally {
+
+        botonPerfil.disabled = false;
+    }
+});
+
+// Cerrar la sección del perfil
+
+botonCerrarPerfil.addEventListener("click", function () {
+
+    limpiarPerfil();
+});

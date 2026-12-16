@@ -23,6 +23,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.foodroute.dto.PerfilUsuarioResponse;
+import com.foodroute.dto.ActualizarPerfilRequest;
+
+import java.time.LocalDateTime;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
 @ExtendWith(MockitoExtension.class)
 class UsuarioControllerTest {
 
@@ -277,5 +284,236 @@ class UsuarioControllerTest {
                 .andExpect(jsonPath("$.autenticado").value(false));
 
         verifyNoInteractions(usuarioService);
+    }
+
+    // MÉTODOS AUXILIARES DEL MÓDULO DE PERFILES
+
+    private MockHttpSession crearSesionPerfil() {
+
+        MockHttpSession sesion = new MockHttpSession();
+
+        sesion.setAttribute("usuarioId", 1L);
+
+        return sesion;
+    }
+
+    private PerfilUsuarioResponse datosPerfil() {
+
+        return new PerfilUsuarioResponse(
+                1L,
+                "Usuario Test",
+                "test@example.com",
+                "Sevilla",
+                LocalDateTime.of(2026, 12, 16, 10, 0)
+        );
+    }
+
+    private String datosActualizarPerfil() {
+
+        return """
+                {
+                    "nombre": "Usuario Actualizado",
+                    "ciudad": "Huelva"
+                }
+                """;
+    }
+
+    // PC-12: Consultar perfil autenticado
+    @Test
+    void obtenerPerfilAutenticado() throws Exception {
+
+        // 1. Preparar la sesión autenticada
+        MockHttpSession sesion = crearSesionPerfil();
+
+        // 2. Simular la respuesta del servicio
+        when(usuarioService.obtenerPerfil(1L))
+                .thenReturn(datosPerfil());
+
+        // 3. Ejecutar la petición GET y comprobar la respuesta
+        mockMvc.perform(get("/api/usuarios/perfil")
+                        .session(sesion))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.nombre").value("Usuario Test"))
+                .andExpect(jsonPath("$.email").value("test@example.com"))
+                .andExpect(jsonPath("$.ciudad").value("Sevilla"))
+                .andExpect(jsonPath("$.fechaRegistro").exists())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+
+        // 4. Verificar la llamada al servicio
+        verify(usuarioService).obtenerPerfil(1L);
+    }
+
+    // PC-13: Consultar perfil sin sesión
+    @Test
+    void obtenerPerfilSinSesion() throws Exception {
+
+        // 1. Realizar la petición sin una sesión autenticada
+        mockMvc.perform(get("/api/usuarios/perfil"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error")
+                        .value("Debes iniciar sesión"));
+
+        // 2. Comprobar que no se llama al servicio
+        verifyNoInteractions(usuarioService);
+    }
+
+    // PC-14: Consultar perfil con sesión sin usuarioId
+    @Test
+    void obtenerPerfilSinUsuarioId() throws Exception {
+
+        // 1. Crear una sesión sin identificador de usuario
+        MockHttpSession sesion = new MockHttpSession();
+
+        // 2. Realizar la petición y comprobar la respuesta
+        mockMvc.perform(get("/api/usuarios/perfil")
+                        .session(sesion))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error")
+                        .value("Debes iniciar sesión"));
+
+        // 3. Comprobar que no se llama al servicio
+        verifyNoInteractions(usuarioService);
+    }
+
+    // PC-15: Consultar perfil de usuario inexistente
+    @Test
+    void obtenerPerfilUsuarioInexistente() throws Exception {
+
+        // 1. Preparar la sesión autenticada
+        MockHttpSession sesion = crearSesionPerfil();
+
+        // 2. Simular que el usuario no existe
+        when(usuarioService.obtenerPerfil(1L))
+                .thenThrow(new IllegalArgumentException(
+                        "El usuario no existe"));
+
+        // 3. Ejecutar la petición y comprobar la respuesta
+        mockMvc.perform(get("/api/usuarios/perfil")
+                        .session(sesion))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("El usuario no existe"));
+
+        // 4. Verificar la llamada al servicio
+        verify(usuarioService).obtenerPerfil(1L);
+    }
+
+    // PC-16: Actualizar perfil correctamente
+    @Test
+    void actualizarPerfilCorrectamente() throws Exception {
+
+        // 1. Preparar la sesión autenticada
+        MockHttpSession sesion = crearSesionPerfil();
+
+        // 2. Preparar los datos actualizados
+        PerfilUsuarioResponse perfilActualizado =
+                new PerfilUsuarioResponse(
+                        1L,
+                        "Usuario Actualizado",
+                        "test@example.com",
+                        "Huelva",
+                        LocalDateTime.of(2026, 12, 16, 10, 0)
+                );
+
+        // 3. Simular la respuesta del servicio
+        when(usuarioService.actualizarPerfil(
+                eq(1L),
+                any(ActualizarPerfilRequest.class)))
+                .thenReturn(perfilActualizado);
+
+        // 4. Ejecutar la petición PUT
+        mockMvc.perform(put("/api/usuarios/perfil")
+                        .session(sesion)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosActualizarPerfil()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.nombre")
+                        .value("Usuario Actualizado"))
+                .andExpect(jsonPath("$.email")
+                        .value("test@example.com"))
+                .andExpect(jsonPath("$.ciudad").value("Huelva"))
+                .andExpect(jsonPath("$.fechaRegistro").exists())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+
+        // 5. Verificar los datos enviados al servicio
+        verify(usuarioService).actualizarPerfil(
+                1L,
+                new ActualizarPerfilRequest(
+                        "Usuario Actualizado",
+                        "Huelva"
+                )
+        );
+    }
+
+    // PC-17: Actualizar perfil sin sesión
+    @Test
+    void actualizarPerfilSinSesion() throws Exception {
+
+        mockMvc.perform(put("/api/usuarios/perfil")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosActualizarPerfil()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error")
+                        .value("Debes iniciar sesión"));
+
+        verifyNoInteractions(usuarioService);
+    }
+
+    // PC-18: Actualizar perfil con sesión sin usuarioId
+    @Test
+    void actualizarPerfilSinUsuarioId() throws Exception {
+
+        // Crear una sesión sin identificador de usuario
+        MockHttpSession sesion = new MockHttpSession();
+
+        mockMvc.perform(put("/api/usuarios/perfil")
+                        .session(sesion)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosActualizarPerfil()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error")
+                        .value("Debes iniciar sesión"));
+
+        verifyNoInteractions(usuarioService);
+    }
+
+    // PC-19: Actualizar perfil con datos inválidos
+    @Test
+    void actualizarPerfilConDatosInvalidos() throws Exception {
+
+        // 1. Preparar la sesión autenticada
+        MockHttpSession sesion = crearSesionPerfil();
+
+        // 2. Preparar los datos incorrectos
+        String datos = """
+                {
+                    "nombre": "",
+                    "ciudad": "Sevilla"
+                }
+                """;
+
+        // 3. Simular el error de validación del servicio
+        when(usuarioService.actualizarPerfil(
+                eq(1L),
+                any(ActualizarPerfilRequest.class)))
+                .thenThrow(new IllegalArgumentException(
+                        "El nombre debe tener entre 1 y 100 caracteres"));
+
+        // 4. Ejecutar la petición y comprobar la respuesta
+        mockMvc.perform(put("/api/usuarios/perfil")
+                        .session(sesion)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datos))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("El nombre debe tener entre 1 y 100 caracteres"));
+
+        // 5. Verificar los datos enviados al servicio
+        verify(usuarioService).actualizarPerfil(
+                1L,
+                new ActualizarPerfilRequest("", "Sevilla")
+        );
     }
 }

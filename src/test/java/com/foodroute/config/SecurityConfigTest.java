@@ -26,6 +26,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.foodroute.dto.ActualizarPerfilRequest;
+import com.foodroute.dto.PerfilUsuarioResponse;
+import com.foodroute.dto.ResenaPropiaResponse;
+
+import java.time.LocalDateTime;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 class SecurityConfigTest {
@@ -286,5 +294,239 @@ class SecurityConfigTest {
                         .value("Debes iniciar sesión para publicar una reseña"));
 
         verifyNoInteractions(resenaService);
+    }
+
+    // MÉTODOS AUXILIARES DEL MÓDULO DE PERFILES
+
+    private String datosActualizarPerfil() {
+
+        return """
+                {
+                    "nombre": "Usuario Actualizado",
+                    "ciudad": "Huelva"
+                }
+                """;
+    }
+
+    private PerfilUsuarioResponse datosPerfil() {
+
+        return new PerfilUsuarioResponse(
+                1L,
+                "Usuario Seguridad",
+                "seguridad@example.com",
+                "Sevilla",
+                LocalDateTime.of(2026, 12, 16, 10, 0)
+        );
+    }
+
+    private PerfilUsuarioResponse datosPerfilActualizado() {
+
+        return new PerfilUsuarioResponse(
+                1L,
+                "Usuario Actualizado",
+                "seguridad@example.com",
+                "Huelva",
+                LocalDateTime.of(2026, 12, 16, 10, 0)
+        );
+    }
+
+    // PS-14: Consultar perfil sin autenticación
+    @Test
+    void consultarPerfilSinAutenticacion() throws Exception {
+
+        // 1. Ejecutar la petición sin sesión autenticada
+        mockMvc.perform(get("/api/usuarios/perfil"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error")
+                        .value("Debes iniciar sesión"));
+
+        // 2. Comprobar que no se llama al servicio
+        verifyNoInteractions(usuarioService);
+    }
+
+    // PS-15: Consultar perfil autenticado
+    @Test
+    void consultarPerfilAutenticado() throws Exception {
+
+        // 1. Simular la respuesta del servicio
+        when(usuarioService.obtenerPerfil(1L))
+                .thenReturn(datosPerfil());
+
+        // 2. Ejecutar la petición con sesión autenticada
+        mockMvc.perform(get("/api/usuarios/perfil")
+                        .session(crearSesion()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.nombre")
+                        .value("Usuario Seguridad"))
+                .andExpect(jsonPath("$.email")
+                        .value("seguridad@example.com"))
+                .andExpect(jsonPath("$.ciudad").value("Sevilla"))
+                .andExpect(jsonPath("$.fechaRegistro").exists())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+
+        // 3. Verificar la llamada al servicio
+        verify(usuarioService).obtenerPerfil(1L);
+    }
+
+    // PS-16: Actualizar perfil sin token CSRF
+    @Test
+    void actualizarPerfilSinTokenCsrf() throws Exception {
+
+        // 1. Crear una sesión autenticada
+        MockHttpSession sesion = crearSesion();
+
+        // 2. Ejecutar la petición PUT sin token CSRF
+        mockMvc.perform(put("/api/usuarios/perfil")
+                        .session(sesion)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosActualizarPerfil()))
+                .andExpect(status().isForbidden());
+
+        // 3. Comprobar que no se llama al servicio
+        verifyNoInteractions(usuarioService);
+
+        // 4. Comprobar que la sesión sigue siendo válida
+        assertFalse(sesion.isInvalid());
+        assertEquals(1L, sesion.getAttribute("usuarioId"));
+    }
+
+    // PS-17: Actualizar perfil con token CSRF inválido
+    @Test
+    void actualizarPerfilConTokenInvalido() throws Exception {
+
+        // 1. Crear una sesión autenticada
+        MockHttpSession sesion = crearSesion();
+
+        // 2. Ejecutar la petición PUT con un token inválido
+        mockMvc.perform(put("/api/usuarios/perfil")
+                        .session(sesion)
+                        .with(csrf().asHeader().useInvalidToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosActualizarPerfil()))
+                .andExpect(status().isForbidden());
+
+        // 3. Comprobar que no se llama al servicio
+        verifyNoInteractions(usuarioService);
+
+        // 4. Comprobar que la sesión sigue siendo válida
+        assertFalse(sesion.isInvalid());
+        assertEquals(1L, sesion.getAttribute("usuarioId"));
+    }
+
+    // PS-18: Actualizar perfil con token válido sin autenticación
+    @Test
+    void actualizarPerfilSinAutenticacionConTokenValido()
+            throws Exception {
+
+        // 1. Ejecutar la petición con token válido, pero sin autenticación
+        mockMvc.perform(put("/api/usuarios/perfil")
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosActualizarPerfil()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error")
+                        .value("Debes iniciar sesión"));
+
+        // 2. Comprobar que no se llama al servicio
+        verifyNoInteractions(usuarioService);
+    }
+
+    // PS-19: Actualizar perfil con token válido y autenticación
+    @Test
+    void actualizarPerfilConTokenValidoYAutenticacion()
+            throws Exception {
+
+        // 1. Crear una sesión autenticada
+        MockHttpSession sesion = crearSesion();
+
+        // 2. Simular la respuesta del servicio
+        when(usuarioService.actualizarPerfil(
+                eq(1L),
+                any(ActualizarPerfilRequest.class)))
+                .thenReturn(datosPerfilActualizado());
+
+        // 3. Ejecutar la petición PUT con token válido
+        mockMvc.perform(put("/api/usuarios/perfil")
+                        .session(sesion)
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosActualizarPerfil()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.nombre")
+                        .value("Usuario Actualizado"))
+                .andExpect(jsonPath("$.email")
+                        .value("seguridad@example.com"))
+                .andExpect(jsonPath("$.ciudad").value("Huelva"))
+                .andExpect(jsonPath("$.fechaRegistro").exists())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+
+        // 4. Verificar los datos enviados al servicio
+        verify(usuarioService).actualizarPerfil(
+                1L,
+                new ActualizarPerfilRequest(
+                        "Usuario Actualizado",
+                        "Huelva"
+                )
+        );
+
+        // 5. Comprobar que la sesión continúa activa
+        assertFalse(sesion.isInvalid());
+        assertEquals(1L, sesion.getAttribute("usuarioId"));
+    }
+
+    // PS-20: Consultar reseñas propias sin autenticación
+    @Test
+    void consultarResenasPropiasSinAutenticacion()
+            throws Exception {
+
+        // 1. Ejecutar la petición sin sesión autenticada
+        mockMvc.perform(get("/api/resenas/mis-resenas"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error")
+                        .value("Debes iniciar sesión"));
+
+        // 2. Comprobar que no se llama al servicio
+        verifyNoInteractions(resenaService);
+    }
+
+    // PS-21: Consultar reseñas propias con autenticación
+    @Test
+    void consultarResenasPropiasConAutenticacion()
+            throws Exception {
+
+        // 1. Preparar los datos de la reseña
+        ResenaPropiaResponse resena =
+                new ResenaPropiaResponse(
+                        10L,
+                        2L,
+                        "El Rincón del Tapeo",
+                        4,
+                        "Muy buena experiencia",
+                        LocalDateTime.of(2026, 12, 16, 18, 30)
+                );
+
+        // 2. Simular la respuesta del servicio
+        when(resenaService.obtenerResenasPropias(1L))
+                .thenReturn(List.of(resena));
+
+        // 3. Ejecutar la petición autenticada
+        mockMvc.perform(get("/api/resenas/mis-resenas")
+                        .session(crearSesion()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(10))
+                .andExpect(jsonPath("$[0].restauranteId").value(2))
+                .andExpect(jsonPath("$[0].nombreRestaurante")
+                        .value("El Rincón del Tapeo"))
+                .andExpect(jsonPath("$[0].puntuacion").value(4))
+                .andExpect(jsonPath("$[0].comentario")
+                        .value("Muy buena experiencia"))
+                .andExpect(jsonPath("$[0].fechaPublicacion").exists());
+
+        // 4. Verificar la llamada al servicio
+        verify(resenaService).obtenerResenasPropias(1L);
     }
 }

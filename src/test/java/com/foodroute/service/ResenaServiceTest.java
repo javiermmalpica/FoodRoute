@@ -14,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import java.time.LocalDateTime;
 
 import java.util.List;
@@ -22,6 +23,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+
+import com.foodroute.dto.ResenaPropiaResponse;
 
 @ExtendWith(MockitoExtension.class)
 class ResenaServiceTest {
@@ -441,5 +444,231 @@ class ResenaServiceTest {
         verify(restauranteRepository).existsById(1L);
 
         verifyNoInteractions(resenaRepository);
+    }
+    // PRUEBAS DEL MÓDULO DE RESEÑAS PROPIAS
+
+    // RP-01: Consultar las reseñas propias correctamente
+    @Test
+    void obtenerResenasPropiasCorrectamente() {
+
+        // 1. Preparar el restaurante simulado
+        Restaurante restaurante = mock(Restaurante.class);
+
+        when(restaurante.getId()).thenReturn(2L);
+        when(restaurante.getNombre())
+                .thenReturn("El Rincón del Tapeo");
+
+        // 2. Preparar la fecha de publicación
+        LocalDateTime fecha = LocalDateTime.of(
+                2026, 12, 16, 18, 30);
+
+        // 3. Preparar la reseña simulada
+        Resena resena = mock(Resena.class);
+
+        when(resena.getId()).thenReturn(10L);
+        when(resena.getRestaurante()).thenReturn(restaurante);
+        when(resena.getPuntuacion()).thenReturn(4);
+        when(resena.getComentario())
+                .thenReturn("Muy buena experiencia");
+        when(resena.getFechaPublicacion()).thenReturn(fecha);
+
+        // 4. Configurar los repositorios simulados
+        when(usuarioRepository.existsById(1L))
+                .thenReturn(true);
+
+        when(resenaRepository
+                .findByUsuarioIdOrderByFechaPublicacionDesc(1L))
+                .thenReturn(List.of(resena));
+
+        // 5. Ejecutar el método
+        List<ResenaPropiaResponse> resultado =
+                resenaService.obtenerResenasPropias(1L);
+
+        // 6. Comprobar la lista devuelta
+        assertNotNull(resultado);
+        assertEquals(1, resultado.size());
+
+        // 7. Comprobar los campos del DTO
+        ResenaPropiaResponse respuesta = resultado.get(0);
+
+        assertEquals(10L, respuesta.id());
+        assertEquals(2L, respuesta.restauranteId());
+        assertEquals("El Rincón del Tapeo",
+                respuesta.nombreRestaurante());
+        assertEquals(4, respuesta.puntuacion());
+        assertEquals("Muy buena experiencia",
+                respuesta.comentario());
+        assertEquals(fecha, respuesta.fechaPublicacion());
+
+        // 8. Verificar las llamadas a los repositorios
+        verify(usuarioRepository).existsById(1L);
+
+        verify(resenaRepository)
+                .findByUsuarioIdOrderByFechaPublicacionDesc(1L);
+
+        verifyNoInteractions(restauranteRepository);
+    }
+
+    // RP-02: Consultar reseñas propias con identificador nulo
+    @Test
+    void obtenerResenasPropiasConIdNulo() {
+
+        // 1. Ejecutar y comprobar la excepción
+        IllegalArgumentException excepcion = assertThrows(
+                IllegalArgumentException.class,
+                () -> resenaService.obtenerResenasPropias(null)
+        );
+
+        // 2. Comprobar el mensaje de error
+        assertEquals(
+                "El identificador del usuario es obligatorio",
+                excepcion.getMessage()
+        );
+
+        // 3. Comprobar que no se accede a los repositorios
+        verifyNoInteractions(
+                usuarioRepository,
+                resenaRepository,
+                restauranteRepository
+        );
+    }
+
+    // RP-03: Consultar reseñas propias de usuario inexistente
+    @Test
+    void obtenerResenasPropiasDeUsuarioInexistente() {
+
+        // 1. Simular que el usuario no existe
+        when(usuarioRepository.existsById(999L))
+                .thenReturn(false);
+
+        // 2. Ejecutar y comprobar la excepción
+        IllegalArgumentException excepcion = assertThrows(
+                IllegalArgumentException.class,
+                () -> resenaService.obtenerResenasPropias(999L)
+        );
+
+        // 3. Comprobar el mensaje de error
+        assertEquals(
+                "El usuario no existe",
+                excepcion.getMessage()
+        );
+
+        // 4. Verificar la consulta al repositorio de usuarios
+        verify(usuarioRepository).existsById(999L);
+
+        // 5. Comprobar que no se consultan otros repositorios
+        verifyNoInteractions(
+                resenaRepository,
+                restauranteRepository
+        );
+    }
+
+    // RP-04: Consultar un usuario sin reseñas
+    @Test
+    void obtenerResenasPropiasDeUsuarioSinResenas() {
+
+        // 1. Simular que el usuario existe
+        when(usuarioRepository.existsById(1L))
+                .thenReturn(true);
+
+        // 2. Simular que no tiene reseñas
+        when(resenaRepository
+                .findByUsuarioIdOrderByFechaPublicacionDesc(1L))
+                .thenReturn(List.of());
+
+        // 3. Ejecutar el método
+        List<ResenaPropiaResponse> resultado =
+                resenaService.obtenerResenasPropias(1L);
+
+        // 4. Comprobar que la lista está vacía
+        assertNotNull(resultado);
+        assertTrue(resultado.isEmpty());
+
+        // 5. Verificar las llamadas a los repositorios
+        verify(usuarioRepository).existsById(1L);
+
+        verify(resenaRepository)
+                .findByUsuarioIdOrderByFechaPublicacionDesc(1L);
+
+        verifyNoInteractions(restauranteRepository);
+    }
+
+    // RP-05: Consultar varias reseñas conservando el orden
+    @Test
+    void obtenerResenasPropiasOrdenadasPorFecha() {
+
+        // 1. Preparar el restaurante simulado
+        Restaurante restaurante = mock(Restaurante.class);
+
+        when(restaurante.getId()).thenReturn(2L);
+        when(restaurante.getNombre())
+                .thenReturn("El Rincón del Tapeo");
+
+        // 2. Preparar las fechas
+        LocalDateTime fechaReciente =
+                LocalDateTime.of(2026, 12, 16, 19, 0);
+
+        LocalDateTime fechaAntigua =
+                LocalDateTime.of(2026, 12, 15, 18, 0);
+
+        // 3. Preparar la reseña más reciente
+        Resena resenaReciente = mock(Resena.class);
+
+        when(resenaReciente.getId()).thenReturn(20L);
+        when(resenaReciente.getRestaurante())
+                .thenReturn(restaurante);
+        when(resenaReciente.getPuntuacion()).thenReturn(5);
+        when(resenaReciente.getComentario())
+                .thenReturn("Excelente experiencia");
+        when(resenaReciente.getFechaPublicacion())
+                .thenReturn(fechaReciente);
+
+        // 4. Preparar la reseña más antigua
+        Resena resenaAntigua = mock(Resena.class);
+
+        when(resenaAntigua.getId()).thenReturn(10L);
+        when(resenaAntigua.getRestaurante())
+                .thenReturn(restaurante);
+        when(resenaAntigua.getPuntuacion()).thenReturn(4);
+        when(resenaAntigua.getComentario())
+                .thenReturn("Muy buen restaurante");
+        when(resenaAntigua.getFechaPublicacion())
+                .thenReturn(fechaAntigua);
+
+        // 5. Configurar los repositorios simulados
+        when(usuarioRepository.existsById(1L))
+                .thenReturn(true);
+
+        when(resenaRepository
+                .findByUsuarioIdOrderByFechaPublicacionDesc(1L))
+                .thenReturn(List.of(resenaReciente, resenaAntigua));
+
+        // 6. Ejecutar el método
+        List<ResenaPropiaResponse> resultado =
+                resenaService.obtenerResenasPropias(1L);
+
+        // 7. Comprobar el tamaño y el orden
+        assertNotNull(resultado);
+        assertEquals(2, resultado.size());
+
+        assertEquals(20L, resultado.get(0).id());
+        assertEquals(10L, resultado.get(1).id());
+
+        assertEquals(fechaReciente,
+                resultado.get(0).fechaPublicacion());
+
+        assertEquals(fechaAntigua,
+                resultado.get(1).fechaPublicacion());
+
+        assertTrue(resultado.get(0).fechaPublicacion()
+                .isAfter(resultado.get(1).fechaPublicacion()));
+
+        // 8. Verificar las llamadas a los repositorios
+        verify(usuarioRepository).existsById(1L);
+
+        verify(resenaRepository)
+                .findByUsuarioIdOrderByFechaPublicacionDesc(1L);
+
+        verifyNoInteractions(restauranteRepository);
     }
 }

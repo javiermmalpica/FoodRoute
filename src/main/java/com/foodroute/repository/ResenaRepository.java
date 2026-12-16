@@ -11,4 +11,6 @@ public interface ResenaRepository
 
     List<Resena> findByRestauranteId(Long restauranteId);
 
+    List<Resena> findByUsuarioIdOrderByFechaPublicacionDesc(Long usuarioId);
+
 }

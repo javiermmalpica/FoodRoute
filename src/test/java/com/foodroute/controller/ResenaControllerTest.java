@@ -26,6 +26,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.foodroute.dto.ResenaPropiaResponse;
+
 @ExtendWith(MockitoExtension.class)
 class ResenaControllerTest {
 
@@ -306,5 +308,119 @@ class ResenaControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(resenaService);
+    }
+    // PRUEBAS DEL MÓDULO DE RESEÑAS PROPIAS
+
+    // RC-01: Consultar reseñas propias autenticado
+    @Test
+    void consultarResenasPropiasCorrectamente() throws Exception {
+
+        // 1. Preparar la fecha de publicación
+        LocalDateTime fecha = LocalDateTime.of(
+                2026, 12, 16, 18, 30);
+
+        // 2. Preparar los datos de la reseña
+        ResenaPropiaResponse resena =
+                new ResenaPropiaResponse(
+                        10L,
+                        2L,
+                        "El Rincón del Tapeo",
+                        4,
+                        "Muy buena experiencia",
+                        fecha
+                );
+
+        // 3. Simular la respuesta del servicio
+        when(resenaService.obtenerResenasPropias(1L))
+                .thenReturn(List.of(resena));
+
+        // 4. Ejecutar la petición GET
+        mockMvc.perform(get("/api/resenas/mis-resenas")
+                        .session(crearSesion()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(10))
+                .andExpect(jsonPath("$[0].restauranteId").value(2))
+                .andExpect(jsonPath("$[0].nombreRestaurante")
+                        .value("El Rincón del Tapeo"))
+                .andExpect(jsonPath("$[0].puntuacion").value(4))
+                .andExpect(jsonPath("$[0].comentario")
+                        .value("Muy buena experiencia"))
+                .andExpect(jsonPath("$[0].fechaPublicacion").exists());
+
+        // 5. Verificar la llamada al servicio
+        verify(resenaService).obtenerResenasPropias(1L);
+    }
+
+    // RC-02: Consultar reseñas propias sin sesión
+    @Test
+    void consultarResenasPropiasSinSesion() throws Exception {
+
+        // 1. Ejecutar la petición sin sesión
+        mockMvc.perform(get("/api/resenas/mis-resenas"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error")
+                        .value("Debes iniciar sesión"));
+
+        // 2. Comprobar que no se llama al servicio
+        verifyNoInteractions(resenaService);
+    }
+
+    // RC-03: Consultar reseñas propias con sesión sin usuario
+    @Test
+    void consultarResenasPropiasSinUsuarioId() throws Exception {
+
+        // 1. Crear una sesión sin identificador de usuario
+        MockHttpSession sesion = new MockHttpSession();
+
+        // 2. Ejecutar la petición
+        mockMvc.perform(get("/api/resenas/mis-resenas")
+                        .session(sesion))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error")
+                        .value("Debes iniciar sesión"));
+
+        // 3. Comprobar que no se llama al servicio
+        verifyNoInteractions(resenaService);
+    }
+
+    // RC-04: Consultar un usuario sin reseñas
+    @Test
+    void consultarResenasPropiasDeUsuarioSinResenas() throws Exception {
+
+        // 1. Simular que el usuario no tiene reseñas
+        when(resenaService.obtenerResenasPropias(1L))
+                .thenReturn(List.of());
+
+        // 2. Ejecutar la petición y comprobar la respuesta
+        mockMvc.perform(get("/api/resenas/mis-resenas")
+                        .session(crearSesion()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        // 3. Verificar la llamada al servicio
+        verify(resenaService).obtenerResenasPropias(1L);
+    }
+
+    // RC-05: Consultar reseñas propias de usuario inexistente
+    @Test
+    void consultarResenasPropiasDeUsuarioInexistente() throws Exception {
+
+        // 1. Simular que el usuario no existe
+        when(resenaService.obtenerResenasPropias(1L))
+                .thenThrow(new IllegalArgumentException(
+                        "El usuario no existe"));
+
+        // 2. Ejecutar la petición y comprobar la respuesta
+        mockMvc.perform(get("/api/resenas/mis-resenas")
+                        .session(crearSesion()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("El usuario no existe"));
+
+        // 3. Verificar la llamada al servicio
+        verify(resenaService).obtenerResenasPropias(1L);
     }
 }

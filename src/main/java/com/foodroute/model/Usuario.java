@@ -2,6 +2,7 @@
 package com.foodroute.model;
 
 import jakarta.persistence.*;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -17,6 +18,9 @@ public class Usuario {
 
     @Column(nullable = false, unique = true, length = 150)
     private String email;
+
+    @Column(length = 100)
+    private String ciudad;
 
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
@@ -57,5 +61,13 @@ public class Usuario {
 
     public LocalDateTime getFechaRegistro() {
         return fechaRegistro;
+    }
+
+    public String getCiudad() {
+        return ciudad;
+    }
+
+    public void setCiudad(String ciudad) {
+        this.ciudad = ciudad;
     }
 }

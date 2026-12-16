@@ -1,6 +1,6 @@
-
--- FoodRoute - Script inicial de base de datos
+-- FoodRoute - Script de instalación de base de datos
 -- Proyecto Intermodular DAW
+-- Sprint 2: Incorporación del módulo de perfiles
 
 CREATE DATABASE IF NOT EXISTS foodroute
     CHARACTER SET utf8mb4
@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(100) NOT NULL,
     email VARCHAR(150) NOT NULL UNIQUE,
+    ciudad VARCHAR(100) NULL,
     password_hash VARCHAR(255) NOT NULL,
     fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
