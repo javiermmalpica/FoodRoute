@@ -1,3 +1,35 @@
+// PROTECCIÓN CSRF
+
+// Obtener el token CSRF desde el backend
+async function obtenerTokenCsrf() {
+
+    const respuesta = await fetch("/api/csrf", {
+        cache: "no-store",
+        credentials: "same-origin"
+    });
+
+    if (!respuesta.ok) {
+        throw new Error("No se pudo obtener el token CSRF");
+    }
+
+    return await respuesta.json();
+}
+
+// Realizar peticiones protegidas mediante CSRF
+async function fetchConCsrf(url, opciones = {}) {
+
+    const csrf = await obtenerTokenCsrf();
+
+    const cabeceras = new Headers(opciones.headers);
+
+    cabeceras.set(csrf.headerName, csrf.token);
+
+    return await fetch(url, {
+        ...opciones,
+        headers: cabeceras,
+        credentials: "same-origin"
+    });
+}
 
 const buscador = document.getElementById("buscarCiudad");
 const contenedor = document.getElementById("listaRestaurantes");
@@ -176,7 +208,7 @@ formularioRegistro.addEventListener("submit", async function (evento) {
     mensajeRegistro.textContent = "Registrando usuario...";
 
     try {
-        const respuesta = await fetch("/api/usuarios/registro", {
+        const respuesta = await fetchConCsrf("/api/usuarios/registro", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -252,7 +284,7 @@ formularioLogin.addEventListener("submit", async function (evento) {
     mensajeLogin.textContent = "Comprobando credenciales...";
 
     try {
-        const respuesta = await fetch("/api/usuarios/login", {
+        const respuesta = await fetchConCsrf("/api/usuarios/login", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -279,7 +311,7 @@ formularioLogin.addEventListener("submit", async function (evento) {
 // Cerrar sesión
 botonLogout.addEventListener("click", async function () {
     try {
-        const respuesta = await fetch("/api/usuarios/logout", {
+        const respuesta = await fetchConCsrf("/api/usuarios/logout", {
             method: "POST"
         });
 
@@ -352,7 +384,7 @@ formularioResena.addEventListener("submit", async function (evento) {
     mensajeResena.textContent = "Publicando reseña...";
 
     try {
-        const respuesta = await fetch("/api/resenas", {
+        const respuesta = await fetchConCsrf("/api/resenas", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
