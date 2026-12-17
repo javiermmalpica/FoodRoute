@@ -164,6 +164,10 @@
                     Mi perfil
                 </button>
 
+                <button type="button" id="botonMisRestaurantes" hidden>
+                    Mis restaurantes
+                </button>
+
                 <button type="button" id="botonLogout">
                     Cerrar sesión
                 </button>
@@ -269,6 +273,148 @@
             <div id="listaResenasPerfil" class="lista-resenas-perfil">
             </div>
 
+        </div>
+
+    </section>
+    <section class="registro gestion-restaurantes"
+             id="seccionMisRestaurantes" hidden>
+
+        <div class="cabecera-gestion">
+
+            <h2>Mis restaurantes</h2>
+
+            <button type="button" id="botonCerrarGestion">
+                Cerrar gestión
+            </button>
+
+        </div>
+
+        <p>
+            Gestiona tus restaurantes y mantén actualizada
+            la información de tus establecimientos.
+        </p>
+
+        <div class="estadisticas-gestion">
+
+            <div class="tarjeta-estadistica">
+
+            <span class="valor-estadistica"
+                  id="totalRestaurantesPropios">
+                0
+            </span>
+
+                <span class="etiqueta-estadistica">
+                Restaurantes registrados
+            </span>
+
+            </div>
+
+        </div>
+
+        <button type="button" id="botonNuevoRestaurante">
+            + Nuevo restaurante
+        </button>
+
+        <p id="mensajeGestionRestaurantes"
+           role="status" aria-live="polite"></p>
+
+        <div id="contenedorFormularioRestaurante" hidden>
+
+            <h3 id="tituloFormularioRestaurante">
+                Nuevo restaurante
+            </h3>
+
+            <form id="formRestaurante">
+
+                <input type="hidden" id="idRestauranteEdicion">
+
+                <div class="campo-formulario">
+                    <label for="nombreRestaurante">Nombre</label>
+
+                    <input
+                            type="text"
+                            id="nombreRestaurante"
+                            maxlength="100"
+                            placeholder="Nombre del restaurante"
+                            required
+                    >
+                </div>
+
+                <div class="campo-formulario">
+                    <label for="ciudadRestaurante">Ciudad</label>
+
+                    <input
+                            type="text"
+                            id="ciudadRestaurante"
+                            maxlength="100"
+                            placeholder="Sevilla, Huelva..."
+                            required
+                    >
+                </div>
+
+                <div class="campo-formulario">
+                    <label for="categoriaRestaurante">Categoría</label>
+
+                    <input
+                            type="text"
+                            id="categoriaRestaurante"
+                            maxlength="100"
+                            placeholder="Tapas, Pizzería, Mediterránea..."
+                            required
+                    >
+                </div>
+
+                <div class="campo-formulario">
+                    <label for="descripcionRestaurante">
+                        Descripción (opcional)
+                    </label>
+
+                    <textarea
+                            id="descripcionRestaurante"
+                            maxlength="2000"
+                            rows="5"
+                            placeholder="Describe tu restaurante..."
+                    ></textarea>
+                </div>
+
+                <div class="campo-formulario">
+                    <label for="direccionRestaurante">
+                        Dirección (opcional)
+                    </label>
+
+                    <input
+                            type="text"
+                            id="direccionRestaurante"
+                            maxlength="200"
+                            placeholder="Calle, número..."
+                    >
+                </div>
+
+                <div class="acciones-formulario-restaurante">
+
+                    <button type="submit"
+                            id="botonGuardarRestaurante">
+                        Crear restaurante
+                    </button>
+
+                    <button type="button"
+                            id="botonCancelarRestaurante">
+                        Cancelar
+                    </button>
+
+                </div>
+
+                <p id="mensajeFormularioRestaurante"
+                   role="status" aria-live="polite"></p>
+
+            </form>
+
+        </div>
+
+        <h3>Mis restaurantes registrados</h3>
+
+        <div id="listaRestaurantesPropios"
+             class="lista-restaurantes-propios">
         </div>
 
     </section>

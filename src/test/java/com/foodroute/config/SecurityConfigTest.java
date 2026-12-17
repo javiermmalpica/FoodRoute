@@ -36,6 +36,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.foodroute.model.RolUsuario;
 
+import com.foodroute.dto.RestauranteRequest;
+import com.foodroute.dto.RestauranteResponse;
+import com.foodroute.service.RestauranteService;
+
+import org.junit.jupiter.api.DisplayName;
+import org.springframework.security.access.AccessDeniedException;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 class SecurityConfigTest {
@@ -51,6 +60,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private RestauranteRepository restauranteRepository;
+
+    @MockitoBean
+    private RestauranteService restauranteService;
 
     // Datos de prueba para el registro
     private String datosRegistro() {
@@ -733,5 +745,468 @@ class SecurityConfigTest {
                 .andExpect(jsonPath("$.rol").value("ESTABLECIMIENTO"));
 
         verify(usuarioService).obtenerRol(2L);
+    }
+    // PRUEBAS DE SEGURIDAD DEL CRUD DE RESTAURANTES
+
+    // Datos JSON para crear y actualizar restaurantes
+    private String datosRestaurante() {
+
+        return """
+                {
+                    "nombre": "Restaurante de seguridad",
+                    "ciudad": "Huelva",
+                    "categoria": "Tapas",
+                    "descripcion": "Descripción de prueba",
+                    "direccion": "Calle de prueba, 10"
+                }
+                """;
+    }
+
+    // Respuesta simulada del servicio de restaurantes
+    private RestauranteResponse respuestaRestaurante() {
+
+        return new RestauranteResponse(
+                4L,
+                "Restaurante de seguridad",
+                "Huelva",
+                "Tapas",
+                "Descripción de prueba",
+                "Calle de prueba, 10"
+        );
+    }
+
+    // Crear una sesión de prueba para un establecimiento
+    private MockHttpSession crearSesionEstablecimiento() {
+
+        MockHttpSession sesion = new MockHttpSession();
+
+        sesion.setAttribute("usuarioId", 5L);
+
+        return sesion;
+    }
+
+    @Test
+    @DisplayName("PS-32 - Impedir consulta de restaurantes propios sin sesión")
+    void consultarRestaurantesPropiosSinSesion() throws Exception {
+
+        mockMvc.perform(get("/api/restaurantes/mis-restaurantes"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error")
+                        .value("Debes iniciar sesión"));
+
+        verifyNoInteractions(restauranteService);
+    }
+
+    @Test
+    @DisplayName("PS-33 - Consultar restaurantes propios como establecimiento")
+    void consultarRestaurantesPropiosComoEstablecimiento() throws Exception {
+
+        when(restauranteService.obtenerRestaurantesPropios(5L))
+                .thenReturn(List.of(respuestaRestaurante()));
+
+        mockMvc.perform(get("/api/restaurantes/mis-restaurantes")
+                        .session(crearSesionEstablecimiento()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(4))
+                .andExpect(jsonPath("$[0].nombre")
+                        .value("Restaurante de seguridad"))
+                .andExpect(jsonPath("$[0].propietario").doesNotExist());
+
+        verify(restauranteService)
+                .obtenerRestaurantesPropios(5L);
+    }
+
+    @Test
+    @DisplayName("PS-34 - Impedir consulta privada a usuarios particulares")
+    void consultarRestaurantesPropiosComoUsuarioParticular() throws Exception {
+
+        when(restauranteService.obtenerRestaurantesPropios(1L))
+                .thenThrow(new AccessDeniedException(
+                        "Solo los establecimientos pueden gestionar restaurantes"
+                ));
+
+        mockMvc.perform(get("/api/restaurantes/mis-restaurantes")
+                        .session(crearSesion()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error")
+                        .value("Solo los establecimientos pueden gestionar restaurantes"));
+
+        verify(restauranteService)
+                .obtenerRestaurantesPropios(1L);
+    }
+
+    @Test
+    @DisplayName("PS-35 - Impedir creación de restaurante sin token CSRF")
+    void crearRestauranteSinTokenCsrf() throws Exception {
+
+        MockHttpSession sesion = crearSesionEstablecimiento();
+
+        mockMvc.perform(post("/api/restaurantes")
+                        .session(sesion)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRestaurante()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(restauranteService);
+
+        assertFalse(sesion.isInvalid());
+        assertEquals(5L, sesion.getAttribute("usuarioId"));
+    }
+
+    @Test
+    @DisplayName("PS-36 - Impedir creación con token CSRF inválido")
+    void crearRestauranteConTokenInvalido() throws Exception {
+
+        MockHttpSession sesion = crearSesionEstablecimiento();
+
+        mockMvc.perform(post("/api/restaurantes")
+                        .session(sesion)
+                        .with(csrf().asHeader().useInvalidToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRestaurante()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(restauranteService);
+
+        assertFalse(sesion.isInvalid());
+        assertEquals(5L, sesion.getAttribute("usuarioId"));
+    }
+
+    @Test
+    @DisplayName("PS-37 - Crear restaurante con sesión y token CSRF válido")
+    void crearRestauranteConTokenValido() throws Exception {
+
+        MockHttpSession sesion = crearSesionEstablecimiento();
+
+        when(restauranteService.crearRestaurante(
+                any(RestauranteRequest.class), eq(5L)))
+                .thenReturn(respuestaRestaurante());
+
+        mockMvc.perform(post("/api/restaurantes")
+                        .session(sesion)
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRestaurante()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(4))
+                .andExpect(jsonPath("$.nombre")
+                        .value("Restaurante de seguridad"))
+                .andExpect(jsonPath("$.ciudad").value("Huelva"))
+                .andExpect(jsonPath("$.categoria").value("Tapas"))
+                .andExpect(jsonPath("$.propietario").doesNotExist());
+
+        verify(restauranteService).crearRestaurante(
+                new RestauranteRequest(
+                        "Restaurante de seguridad",
+                        "Huelva",
+                        "Tapas",
+                        "Descripción de prueba",
+                        "Calle de prueba, 10"
+                ),
+                5L
+        );
+
+        assertFalse(sesion.isInvalid());
+    }
+
+    @Test
+    @DisplayName("PS-38 - Impedir creación sin sesión aunque exista token válido")
+    void crearRestauranteSinSesionConTokenValido() throws Exception {
+
+        mockMvc.perform(post("/api/restaurantes")
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRestaurante()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error")
+                        .value("Debes iniciar sesión"));
+
+        verifyNoInteractions(restauranteService);
+    }
+
+    @Test
+    @DisplayName("PS-39 - Impedir creación a usuario particular con token válido")
+    void crearRestauranteComoUsuarioParticular() throws Exception {
+
+        when(restauranteService.crearRestaurante(
+                any(RestauranteRequest.class), eq(1L)))
+                .thenThrow(new AccessDeniedException(
+                        "Solo los establecimientos pueden gestionar restaurantes"
+                ));
+
+        mockMvc.perform(post("/api/restaurantes")
+                        .session(crearSesion())
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRestaurante()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error")
+                        .value("Solo los establecimientos pueden gestionar restaurantes"));
+
+        verify(restauranteService).crearRestaurante(
+                any(RestauranteRequest.class), eq(1L));
+    }
+
+    @Test
+    @DisplayName("PS-40 - Impedir actualización sin token CSRF")
+    void actualizarRestauranteSinTokenCsrf() throws Exception {
+
+        MockHttpSession sesion = crearSesionEstablecimiento();
+
+        mockMvc.perform(put("/api/restaurantes/4")
+                        .session(sesion)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRestaurante()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(restauranteService);
+
+        assertFalse(sesion.isInvalid());
+        assertEquals(5L, sesion.getAttribute("usuarioId"));
+    }
+
+    @Test
+    @DisplayName("PS-41 - Impedir actualización con token CSRF inválido")
+    void actualizarRestauranteConTokenInvalido() throws Exception {
+
+        MockHttpSession sesion = crearSesionEstablecimiento();
+
+        mockMvc.perform(put("/api/restaurantes/4")
+                        .session(sesion)
+                        .with(csrf().asHeader().useInvalidToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRestaurante()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(restauranteService);
+
+        assertFalse(sesion.isInvalid());
+        assertEquals(5L, sesion.getAttribute("usuarioId"));
+    }
+
+    @Test
+    @DisplayName("PS-42 - Actualizar restaurante con sesión y token válido")
+    void actualizarRestauranteConTokenValido() throws Exception {
+
+        MockHttpSession sesion = crearSesionEstablecimiento();
+
+        when(restauranteService.actualizarRestaurante(
+                eq(4L), any(RestauranteRequest.class), eq(5L)))
+                .thenReturn(respuestaRestaurante());
+
+        mockMvc.perform(put("/api/restaurantes/4")
+                        .session(sesion)
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRestaurante()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(4))
+                .andExpect(jsonPath("$.nombre")
+                        .value("Restaurante de seguridad"))
+                .andExpect(jsonPath("$.ciudad").value("Huelva"))
+                .andExpect(jsonPath("$.categoria").value("Tapas"))
+                .andExpect(jsonPath("$.propietario").doesNotExist());
+
+        verify(restauranteService).actualizarRestaurante(
+                4L,
+                new RestauranteRequest(
+                        "Restaurante de seguridad",
+                        "Huelva",
+                        "Tapas",
+                        "Descripción de prueba",
+                        "Calle de prueba, 10"
+                ),
+                5L
+        );
+
+        assertFalse(sesion.isInvalid());
+        assertEquals(5L, sesion.getAttribute("usuarioId"));
+    }
+
+    @Test
+    @DisplayName("PS-43 - Impedir actualización sin sesión con token válido")
+    void actualizarRestauranteSinSesionConTokenValido() throws Exception {
+
+        mockMvc.perform(put("/api/restaurantes/4")
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRestaurante()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error")
+                        .value("Debes iniciar sesión"));
+
+        verifyNoInteractions(restauranteService);
+    }
+
+    @Test
+    @DisplayName("PS-44 - Impedir actualización a usuario particular")
+    void actualizarRestauranteComoUsuarioParticular() throws Exception {
+
+        when(restauranteService.actualizarRestaurante(
+                eq(4L), any(RestauranteRequest.class), eq(1L)))
+                .thenThrow(new AccessDeniedException(
+                        "Solo los establecimientos pueden gestionar restaurantes"
+                ));
+
+        mockMvc.perform(put("/api/restaurantes/4")
+                        .session(crearSesion())
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRestaurante()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error")
+                        .value("Solo los establecimientos pueden gestionar restaurantes"));
+
+        verify(restauranteService).actualizarRestaurante(
+                eq(4L), any(RestauranteRequest.class), eq(1L));
+    }
+
+    @Test
+    @DisplayName("PS-45 - Impedir actualización de restaurante ajeno con token válido")
+    void actualizarRestauranteAjenoConTokenValido() throws Exception {
+
+        when(restauranteService.actualizarRestaurante(
+                eq(99L), any(RestauranteRequest.class), eq(5L)))
+                .thenThrow(new AccessDeniedException(
+                        "No tienes permisos para gestionar este restaurante"
+                ));
+
+        mockMvc.perform(put("/api/restaurantes/99")
+                        .session(crearSesionEstablecimiento())
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRestaurante()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error")
+                        .value("No tienes permisos para gestionar este restaurante"));
+
+        verify(restauranteService).actualizarRestaurante(
+                eq(99L), any(RestauranteRequest.class), eq(5L));
+    }
+
+    @Test
+    @DisplayName("PS-46 - Impedir eliminación sin token CSRF")
+    void eliminarRestauranteSinTokenCsrf() throws Exception {
+
+        MockHttpSession sesion = crearSesionEstablecimiento();
+
+        mockMvc.perform(delete("/api/restaurantes/4")
+                        .session(sesion))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(restauranteService);
+
+        assertFalse(sesion.isInvalid());
+        assertEquals(5L, sesion.getAttribute("usuarioId"));
+    }
+
+    @Test
+    @DisplayName("PS-47 - Impedir eliminación con token CSRF inválido")
+    void eliminarRestauranteConTokenInvalido() throws Exception {
+
+        MockHttpSession sesion = crearSesionEstablecimiento();
+
+        mockMvc.perform(delete("/api/restaurantes/4")
+                        .session(sesion)
+                        .with(csrf().asHeader().useInvalidToken()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(restauranteService);
+
+        assertFalse(sesion.isInvalid());
+        assertEquals(5L, sesion.getAttribute("usuarioId"));
+    }
+
+    @Test
+    @DisplayName("PS-48 - Eliminar restaurante con sesión y token válido")
+    void eliminarRestauranteConTokenValido() throws Exception {
+
+        MockHttpSession sesion = crearSesionEstablecimiento();
+
+        mockMvc.perform(delete("/api/restaurantes/4")
+                        .session(sesion)
+                        .with(csrf().asHeader()))
+                .andExpect(status().isNoContent());
+
+        verify(restauranteService)
+                .eliminarRestaurante(4L, 5L);
+
+        assertFalse(sesion.isInvalid());
+        assertEquals(5L, sesion.getAttribute("usuarioId"));
+    }
+
+    @Test
+    @DisplayName("PS-49 - Impedir eliminación sin sesión con token válido")
+    void eliminarRestauranteSinSesionConTokenValido() throws Exception {
+
+        mockMvc.perform(delete("/api/restaurantes/4")
+                        .with(csrf().asHeader()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error")
+                        .value("Debes iniciar sesión"));
+
+        verifyNoInteractions(restauranteService);
+    }
+
+    @Test
+    @DisplayName("PS-50 - Impedir eliminación a usuario particular")
+    void eliminarRestauranteComoUsuarioParticular() throws Exception {
+
+        doThrow(new AccessDeniedException(
+                "Solo los establecimientos pueden gestionar restaurantes"
+        )).when(restauranteService)
+                .eliminarRestaurante(4L, 1L);
+
+        mockMvc.perform(delete("/api/restaurantes/4")
+                        .session(crearSesion())
+                        .with(csrf().asHeader()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error")
+                        .value("Solo los establecimientos pueden gestionar restaurantes"));
+
+        verify(restauranteService)
+                .eliminarRestaurante(4L, 1L);
+    }
+
+    @Test
+    @DisplayName("PS-51 - Impedir eliminación de restaurante ajeno con token válido")
+    void eliminarRestauranteAjenoConTokenValido() throws Exception {
+
+        doThrow(new AccessDeniedException(
+                "No tienes permisos para gestionar este restaurante"
+        )).when(restauranteService)
+                .eliminarRestaurante(99L, 5L);
+
+        mockMvc.perform(delete("/api/restaurantes/99")
+                        .session(crearSesionEstablecimiento())
+                        .with(csrf().asHeader()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error")
+                        .value("No tienes permisos para gestionar este restaurante"));
+
+        verify(restauranteService)
+                .eliminarRestaurante(99L, 5L);
+    }
+
+    @Test
+    @DisplayName("PS-52 - Impedir eliminación de restaurante con reseñas y token válido")
+    void eliminarRestauranteConResenasYTokenValido() throws Exception {
+
+        doThrow(new IllegalStateException(
+                "No se puede eliminar un restaurante con reseñas asociadas"
+        )).when(restauranteService)
+                .eliminarRestaurante(4L, 5L);
+
+        mockMvc.perform(delete("/api/restaurantes/4")
+                        .session(crearSesionEstablecimiento())
+                        .with(csrf().asHeader()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error")
+                        .value("No se puede eliminar un restaurante con reseñas asociadas"));
+
+        verify(restauranteService)
+                .eliminarRestaurante(4L, 5L);
     }
 }

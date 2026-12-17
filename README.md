@@ -41,7 +41,13 @@ Este proyecto se desarrolla como parte del Proyecto Intermodular del Ciclo Forma
 - **Interfaz según el rol:** identificación del tipo de cuenta en la sesión y el perfil; formulario de publicación de reseñas reservado a usuarios particulares.
 - **Autorización en el backend:** comprobación del rol en el controlador y en el servicio de reseñas.
 - **Validación de roles:** rechazo de roles desconocidos, nulos y valores numéricos, incluso cuando se envían como texto.
-- **Modelo de propiedad:** relación opcional entre restaurantes y sus propietarios, preparada para la futura gestión de establecimientos.
+- **Modelo de propiedad:** relación opcional entre restaurantes y sus propietarios.
+- **Gestión de restaurantes propios (CRUD):** alta, consulta, edición y eliminación desde un panel privado exclusivo de establecimientos.
+- **Autorización por propiedad:** cada establecimiento únicamente puede gestionar sus propios restaurantes; el propietario se asigna a partir de la sesión autenticada.
+- **Validación de restaurantes:** comprobación de campos obligatorios, longitudes máximas y normalización de espacios en el servidor, complementada con validaciones HTML5 y JavaScript.
+- **Protección de reseñas:** bloqueo de la eliminación de restaurantes con reseñas asociadas y tratamiento de conflictos de integridad referencial.
+- **Sincronización del catálogo:** actualización del listado público, filtro por ciudad y selector de reseñas tras las operaciones CRUD.
+- **Panel de gestión:** contador, formularios reutilizables, confirmación de eliminación, mensajes de estado y limpieza de datos al cerrar sesión.
 
 ## 🛠️ Tecnologías utilizadas
 
@@ -96,10 +102,20 @@ foodroute/
     │   ├── java/com/foodroute/
     │   │   ├── config/
     │   │   ├── controller/
+    │   │   │   ├── CsrfController.java
+    │   │   │   ├── UsuarioController.java
+    │   │   │   ├── RestauranteController.java
+    │   │   │   └── ResenaController.java
     │   │   ├── dto/
+    │   │   │   ├── RestauranteRequest.java
+    │   │   │   ├── RestauranteResponse.java
+    │   │   │   └── ...
     │   │   ├── model/
     │   │   ├── repository/
     │   │   ├── service/
+    │   │   │   ├── UsuarioService.java
+    │   │   │   ├── ResenaService.java
+    │   │   │   └── RestauranteService.java
     │   │   └── FoodrouteApplication.java
     │   └── resources/
     │       ├── static/
@@ -117,6 +133,7 @@ foodroute/
             │   └── ResenaControllerTest.java
             ├── service/
             │   ├── UsuarioServiceTest.java
+            │   ├── RestauranteServiceTest.java
             │   └── ResenaServiceTest.java
             └── FoodrouteApplicationTests.java
 ```
@@ -178,7 +195,7 @@ La tabla `usuarios` contiene los siguientes campos:
 | `password_hash` | VARCHAR(255) | Contraseña protegida mediante BCrypt. |
 | `fecha_registro` | TIMESTAMP | Fecha de creación de la cuenta. |
 
-La restricción `chk_usuario_rol` limita los roles admitidos. La tabla `restaurantes` incorpora `propietario_id` (`BIGINT`, opcional), con la clave foránea `fk_restaurante_propietario` hacia `usuarios.id`. Un usuario puede estar relacionado con varios restaurantes y cada restaurante tiene como máximo un propietario. La comprobación de que el propietario es un establecimiento se incorporará en el backend de gestión de restaurantes.
+La restricción `chk_usuario_rol` limita los roles admitidos. La tabla `restaurantes` incorpora `propietario_id` (`BIGINT`, opcional), con la clave foránea `fk_restaurante_propietario` hacia `usuarios.id`. Un usuario puede estar relacionado con varios restaurantes y cada restaurante tiene como máximo un propietario. El backend de gestión comprueba que el propietario sea una cuenta de tipo `ESTABLECIMIENTO`. Los restaurantes de ejemplo sin propietario se pueden consultar públicamente, pero no gestionar desde cuentas comerciales.
 
 El orden de creación de las tablas es `usuarios`, `restaurantes` y `resenas`.
 
@@ -305,11 +322,15 @@ git clone https://github.com/javiermmalpica/FoodRoute.git
 
 ## 🔗 API REST
 
-La aplicación dispone de endpoints para consultar restaurantes y gestionar usuarios, perfiles y reseñas.
+La aplicación dispone de 15 endpoints para consultar y gestionar restaurantes, usuarios, perfiles y reseñas.
 
 | Método | Endpoint | Función | Requiere sesión | Requiere CSRF |
 |---|---|---|---|---|
 | GET | `/api/restaurantes` | Consultar restaurantes | No | No |
+| GET | `/api/restaurantes/mis-restaurantes` | Consultar restaurantes propios (ESTABLECIMIENTO) | Sí | No |
+| POST | `/api/restaurantes` | Crear restaurante (ESTABLECIMIENTO) | Sí | Sí |
+| PUT | `/api/restaurantes/{id}` | Actualizar restaurante propio (ESTABLECIMIENTO) | Sí | Sí |
+| DELETE | `/api/restaurantes/{id}` | Eliminar restaurante propio sin reseñas (ESTABLECIMIENTO) | Sí | Sí |
 | GET | `/api/csrf` | Obtener el token CSRF | No | No |
 | POST | `/api/usuarios/registro` | Registrar cuenta particular o comercial | No | Sí |
 | POST | `/api/usuarios/login` | Iniciar sesión | No | Sí |
@@ -379,15 +400,54 @@ La petición debe incluir la cookie de sesión correspondiente al usuario autent
 
 El correo electrónico, la contraseña y el rol no pueden modificarse mediante este endpoint.
 
+### Ejemplo de creación de un restaurante
+
+**Petición:**
+
+```http
+POST /api/restaurantes
+Content-Type: application/json
+X-CSRF-TOKEN: TOKEN_CSRF_VALIDO
+```
+
+```json
+{
+    "nombre": "Restaurante Ejemplo",
+    "ciudad": "Huelva",
+    "categoria": "Tapas",
+    "descripcion": "Cocina tradicional andaluza",
+    "direccion": "Calle de ejemplo, 10"
+}
+```
+
+**Respuesta de ejemplo (HTTP 201):**
+
+```json
+{
+    "id": 4,
+    "nombre": "Restaurante Ejemplo",
+    "ciudad": "Huelva",
+    "categoria": "Tapas",
+    "descripcion": "Cocina tradicional andaluza",
+    "direccion": "Calle de ejemplo, 10"
+}
+```
+
+La petición requiere una sesión de establecimiento y un token CSRF válido asociado a ella. El identificador del propietario se obtiene de la sesión, no del cuerpo JSON. Los DTO `RestauranteRequest` y `RestauranteResponse` no exponen los datos del propietario.
+
+La actualización utiliza el mismo formato JSON mediante `PUT /api/restaurantes/{id}` y devuelve HTTP 200. La consulta privada devuelve una lista ordenada por nombre, incluso si está vacía. La eliminación mediante `DELETE /api/restaurantes/{id}` devuelve HTTP 204 sin cuerpo cuando se completa correctamente. Los restaurantes ajenos, sin propietario o inexistentes se rechazan con HTTP 403 en las operaciones de gestión por identificador. Los restaurantes con reseñas asociadas no se eliminan (HTTP 409).
+
 ### Códigos de respuesta HTTP
 
 | Código | Significado |
 |---|---|
 | 200 OK | Consulta u operación realizada correctamente. |
-| 201 Created | Usuario o reseña creados correctamente. |
+| 201 Created | Usuario, reseña o restaurante creados correctamente. |
+| 204 No Content | Restaurante eliminado correctamente, sin cuerpo de respuesta. |
 | 400 Bad Request | Datos inválidos o errores de validación. |
 | 401 Unauthorized | Usuario no autenticado o credenciales incorrectas. |
-| 403 Forbidden | Token CSRF ausente o inválido, o rol sin permisos para la operación. |
+| 403 Forbidden | Token CSRF ausente o inválido, rol sin permisos o falta de propiedad del restaurante. |
+| 409 Conflict | Eliminación impedida por reseñas asociadas u otro conflicto de integridad referencial. |
 
 ## 🔐 Seguridad
 
@@ -439,8 +499,14 @@ La comprobación de la autenticación y del acceso a los datos personales contin
 | Consultar y editar el perfil propio | No | Sí | Sí |
 | Consultar el historial propio de reseñas | No | Sí | Sí |
 | Publicar reseñas | No | Sí | No |
+| Consultar restaurantes propios | No | No | Sí |
+| Crear restaurantes | No | No | Sí |
+| Editar restaurantes propios | No | No | Sí |
+| Eliminar restaurantes propios sin reseñas asociadas | No | No | Sí |
 
-La gestión de restaurantes propios todavía no está implementada. El registro comercial no permite apropiarse de restaurantes existentes.
+La gestión de restaurantes propios está implementada. El registro comercial no permite apropiarse de restaurantes existentes.
+
+`RestauranteController` comprueba la sesión y transmite el identificador autenticado a `RestauranteService`. Este servicio verifica el rol almacenado y, para editar o eliminar, consulta el restaurante mediante su identificador y el del propietario. La propiedad no se modifica durante una edición. El repositorio limita el listado privado a los restaurantes del establecimiento autenticado.
 
 El frontend adapta la interfaz al rol, pero la autorización efectiva se realiza en el servidor. `ResenaController` recupera el identificador desde la sesión y consulta el rol almacenado a través de `UsuarioService`. `ResenaService` vuelve a comprobar el rol antes de consultar el restaurante y guardar una reseña. Una cuenta sin permisos recibe HTTP 403; una sesión no válida recibe HTTP 401 en la comprobación de sesión y en el control de publicación.
 
@@ -454,6 +520,22 @@ Jackson 3 rechaza los roles numéricos mediante `spring.jackson.datatype.enum.fa
 - Una ciudad vacía se almacena como un valor nulo.
 - El perfil únicamente puede consultarse y modificarse mediante una sesión autenticada.
 - El identificador del usuario, el correo electrónico y la contraseña no se modifican desde el formulario del perfil.
+
+### Validación y gestión de restaurantes
+
+| Campo | Obligatorio | Longitud máxima |
+|---|---|---:|
+| Nombre | Sí | 100 caracteres |
+| Ciudad | Sí | 100 caracteres |
+| Categoría | Sí | 100 caracteres |
+| Descripción | No | 2000 caracteres |
+| Dirección | No | 200 caracteres |
+
+El servicio elimina espacios sobrantes y convierte los campos opcionales vacíos en `null`. Los identificadores de restaurante nulos o no positivos se rechazan. Las operaciones de escritura son transaccionales. Antes de eliminar un restaurante se comprueba si tiene reseñas; además, se trata el error de integridad que pueda producirse al ejecutar la eliminación en la base de datos.
+
+El panel privado permite crear, editar y eliminar restaurantes, con confirmación previa del borrado. Las tarjetas utilizan `textContent` para mostrar datos como texto, evitando interpretarlos como HTML. Se deshabilitan controles durante las operaciones y se utiliza un contador de versión para descartar respuestas antiguas del panel. Al cerrar sesión se limpian los campos, el identificador de edición, el listado y el contador.
+
+El catálogo y el selector de reseñas comparten los datos recuperados de la API. Se conserva el filtro de ciudad al actualizar el catálogo y la selección del restaurante si sigue disponible. El panel incorpora estilos adaptables; su comprobación visual específica en móviles queda pendiente.
 
 ## ✅ Pruebas realizadas
 
@@ -499,6 +581,13 @@ Se han superado satisfactoriamente las 23 pruebas funcionales realizadas especí
 
 Además, se han superado las 21 comprobaciones funcionales de roles y autorización (14 de registro y gestión de roles y 7 de autorización): registro de ambos tipos de cuenta, persistencia del rol, recuperación de sesión, adaptación de la interfaz, rechazo de roles inválidos, publicación permitida a particulares y bloqueada a establecimientos y visitantes, protección CSRF, lectura pública y verificación final de los registros en MySQL.
 
+### Pruebas funcionales del CRUD de restaurantes
+
+- **Backend:** 36 comprobaciones superadas, incluyendo consultas, creación, edición, eliminación, validaciones, permisos, propiedad, CSRF y verificaciones en MySQL.
+- **Frontend:** 16 pruebas ejecutadas y superadas de 17 planificadas. Se verificaron el acceso según el rol, listado privado, creación, edición, sincronización del catálogo, cancelación y confirmación de eliminación, protección de reseñas asociadas, validaciones, persistencia, aislamiento de cuentas, selector de reseñas, acceso de visitantes y limpieza al cerrar sesión.
+- **Prueba omitida:** comprobación visual específica del diseño responsive del panel CRUD. No se contabiliza como superada.
+- **Corrección visual:** diferenciación del botón Eliminar mediante estilos CSS, comprobada posteriormente.
+
 ### Pruebas automatizadas
 
 Durante el Sprint 2 se han incorporado pruebas automatizadas utilizando JUnit, Mockito, MockMvc y Spring Security Test.
@@ -511,14 +600,17 @@ Las pruebas permiten comprobar la lógica de negocio, las respuestas HTTP, las v
 | ResenaServiceTest | 23 | 23 |
 | UsuarioControllerTest | 23 | 23 |
 | ResenaControllerTest | 20 | 20 |
-| RestauranteControllerTest | 4 | 4 |
-| SecurityConfigTest | 31 | 31 |
+| RestauranteServiceTest | 37 | 37 |
+| RestauranteControllerTest | 31 | 31 |
+| SecurityConfigTest | 52 | 52 |
 | FoodrouteApplicationTests | 1 | 1 |
-| **Total** | **135** | **135** |
+| **Total** | **220** | **220** |
 
-**Última ejecución conjunta verificada:** 17/12/2026.
+**Última ejecución conjunta verificada:** 18/12/2026.
 
-**Resultado:** 135 pruebas superadas y 0 fallos.
+**Resultado:** 220 pruebas superadas y 0 fallos (1,628 segundos según IntelliJ IDEA; código de salida 0).
+
+El módulo CRUD aporta 85 nuevas pruebas: 37 del servicio, 27 del controlador y 21 de seguridad. Las 135 anteriores se mantienen. Las pruebas del servicio utilizan repositorios simulados; las del controlador simulan el servicio, y las de seguridad ejecutan la cadena de filtros de Spring Security con servicios simulados. Estos resultados no equivalen a una auditoría de seguridad exhaustiva ni a una prueba de cobertura completa del código.
 
 ### Evolución de las pruebas automatizadas
 
@@ -529,6 +621,7 @@ Las pruebas permiten comprobar la lógica de negocio, las respuestas HTTP, las v
 | Incorporación de la protección CSRF | 68 |
 | Incorporación del módulo de perfiles | 106 |
 | Sistema de roles y autorización | 135 |
+| Gestión CRUD de restaurantes | 220 |
 
 ### Ejecutar las pruebas desde IntelliJ IDEA
 
@@ -565,7 +658,6 @@ Con el JDK 25 seleccionado, MySQL iniciado y la variable de entorno `DB_PASSWORD
 
 Durante el resto del Sprint 2 y los siguientes incrementos está previsto incorporar:
 
-- Gestión de restaurantes propios por cuentas de establecimiento (alta, consulta, edición y eliminación con comprobación de propiedad).
 - Filtros de búsqueda avanzados.
 - Restaurantes favoritos.
 - Edición y eliminación de reseñas propias.
@@ -588,9 +680,9 @@ Además, se ha incorporado un script SQL para facilitar la preparación de la ba
 
 Hasta el momento se han incorporado pruebas automatizadas, protección CSRF y un módulo de perfiles personales que permite consultar y editar los datos del usuario, visualizar sus estadísticas y acceder a su historial de reseñas.
 
-Se ha actualizado el esquema de la base de datos para almacenar la ciudad y el rol de los usuarios y la relación opcional de propiedad de los restaurantes. Se han incorporado las cuentas comerciales y la autorización de publicación de reseñas. La gestión de restaurantes propios sigue pendiente.
+Se ha actualizado el esquema de la base de datos para almacenar la ciudad y el rol de los usuarios y la relación opcional de propiedad de los restaurantes. Se han incorporado las cuentas comerciales y la autorización de publicación de reseñas. La gestión de restaurantes propios está implementada mediante un panel privado y cuatro endpoints adicionales, con validación de datos, autorización por propiedad, protección CSRF y restricciones de eliminación.
 
-La última ejecución conjunta ha finalizado satisfactoriamente con 135 pruebas automatizadas superadas el 17/12/2026.
+La última ejecución conjunta ha finalizado satisfactoriamente con 220 pruebas automatizadas superadas el 18/12/2026. El módulo CRUD cuenta además con 36 comprobaciones funcionales de backend y 16 pruebas funcionales de frontend superadas. La comprobación visual responsive específica del CRUD queda pendiente.
 
 El proyecto continúa en desarrollo y las funcionalidades previstas se incorporarán progresivamente durante el resto del incremento. El script actualizado está preparado para instalaciones nuevas; queda pendiente verificarlo sobre una base de datos vacía.
 

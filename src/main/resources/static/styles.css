@@ -475,3 +475,199 @@ p {
         font-size: 13px;
     }
 }
+
+/* =========================================
+   GESTIÓN DE RESTAURANTES PROPIOS
+   ========================================= */
+
+.gestion-restaurantes {
+    max-width: 750px;
+    text-align: left;
+}
+
+.gestion-restaurantes[hidden],
+.gestion-restaurantes [hidden],
+#botonMisRestaurantes[hidden] {
+    display: none;
+}
+
+/* Cabecera del panel */
+
+.cabecera-gestion {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.cabecera-gestion h2 {
+    margin: 0;
+    color: #c65422;
+}
+
+/* Botones secundarios */
+
+#botonCerrarGestion,
+#botonCancelarRestaurante {
+    background-color: #e9e9e9;
+    color: #444;
+}
+
+#botonCerrarGestion:hover,
+#botonCancelarRestaurante:hover {
+    background-color: #d6d6d6;
+}
+
+/* Estadísticas */
+
+.estadisticas-gestion {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 15px;
+    margin: 20px 0;
+}
+
+#botonNuevoRestaurante {
+    width: 100%;
+    margin-bottom: 15px;
+}
+
+/* Formulario de creación y edición */
+
+#contenedorFormularioRestaurante {
+    background-color: #fff8f2;
+    border: 1px solid #f0d9c8;
+    border-radius: 12px;
+    padding: 20px;
+    margin: 20px 0;
+}
+
+#tituloFormularioRestaurante {
+    color: #c65422;
+    margin-top: 0;
+}
+
+#formRestaurante input,
+#formRestaurante textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+#formRestaurante textarea {
+    resize: vertical;
+}
+
+#formRestaurante input:focus,
+#formRestaurante textarea:focus {
+    outline: 2px solid #e76f31;
+    outline-offset: 1px;
+}
+
+.acciones-formulario-restaurante {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 20px;
+}
+
+.acciones-formulario-restaurante button {
+    flex: 1;
+}
+
+/* Listado de restaurantes propios */
+
+.lista-restaurantes-propios {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-top: 20px;
+}
+
+.tarjeta-restaurante-propio {
+    background-color: #ffffff;
+    border: 1px solid #e8e8e8;
+    border-left: 4px solid #e76f31;
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.05);
+    overflow-wrap: anywhere;
+}
+
+.tarjeta-restaurante-propio h3 {
+    color: #c65422;
+    margin: 0 0 12px;
+}
+
+.tarjeta-restaurante-propio p {
+    margin: 8px 0;
+    line-height: 1.5;
+}
+
+.acciones-restaurante-propio {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px solid #eeeeee;
+}
+
+.acciones-restaurante-propio button {
+    flex: 1;
+}
+
+.gestion-restaurantes button.boton-eliminar-restaurante {
+    background-color: #fce8e8;
+    color: #b91c1c;
+}
+
+.gestion-restaurantes button.boton-eliminar-restaurante:hover {
+    background-color: #f5cccc;
+}
+
+/* Mensajes de gestión */
+
+#mensajeGestionRestaurantes,
+#mensajeFormularioRestaurante {
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+/* Botones deshabilitados */
+
+.gestion-restaurantes button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Diseño adaptable a dispositivos móviles */
+
+@media (max-width: 600px) {
+
+    .gestion-restaurantes {
+        padding: 20px;
+    }
+
+    .cabecera-gestion {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    #contenedorFormularioRestaurante {
+        padding: 15px;
+    }
+
+    .acciones-formulario-restaurante,
+    .acciones-restaurante-propio {
+        flex-direction: column;
+    }
+
+    .gestion-restaurantes button {
+        width: 100%;
+    }
+
+    .tarjeta-restaurante-propio {
+        padding: 15px;
+    }
+}

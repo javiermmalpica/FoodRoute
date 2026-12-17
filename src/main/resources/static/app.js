@@ -41,7 +41,10 @@ let versionBusqueda = 0;
 async function cargarRestaurantes() {
 
     try {
-        const respuesta = await fetch("/api/restaurantes");
+
+        const respuesta = await fetch("/api/restaurantes", {
+            cache: "no-store"
+        });
 
         if (!respuesta.ok) {
             throw new Error("No se pudieron obtener los restaurantes");
@@ -49,10 +52,17 @@ async function cargarRestaurantes() {
 
         restaurantes = await respuesta.json();
 
-        mostrarRestaurantes(restaurantes);
+        // Actualizar el selector del formulario de reseñas
+        actualizarSelectorRestaurantes();
+
+        // Actualizar el catálogo conservando el filtro por ciudad
+        await aplicarFiltroCiudad();
 
     } catch (error) {
+
         console.error("Error al cargar restaurantes:", error);
+
+        versionBusqueda++;
 
         contenedor.textContent =
             "No se pudieron cargar los restaurantes.";
@@ -65,7 +75,7 @@ async function cargarRestaurantes() {
 async function mostrarRestaurantes(lista) {
 
     const versionActual = ++versionBusqueda;
-    contenedor.innerHTML = "";
+    contenedor.replaceChildren();
 
     for (const restaurante of lista) {
     if (versionActual !== versionBusqueda) {
@@ -120,7 +130,7 @@ botonResenas.addEventListener("click", async function () {
         }
 
         const resenas = await respuesta.json();
-        listaResenas.innerHTML = "";
+        listaResenas.replaceChildren();
 
         if (resenas.length === 0) {
             listaResenas.textContent = "Todavía no hay reseñas.";
@@ -174,8 +184,8 @@ tarjeta.appendChild(listaResenas);
 
 
 
-// Buscar restaurantes por ciudad
-buscador.addEventListener("input", function () {
+// Aplicar el filtro por ciudad al catálogo público
+function aplicarFiltroCiudad() {
 
     const ciudadBuscada = buscador.value.toLowerCase().trim();
 
@@ -183,14 +193,14 @@ buscador.addEventListener("input", function () {
 
         return restaurante.ciudad.toLowerCase()
             .includes(ciudadBuscada);
-
     });
 
-    mostrarRestaurantes(filtrados);
-});
+    return mostrarRestaurantes(filtrados);
+}
 
-// Cargar los datos cuando se abre la página
-cargarRestaurantes();
+// Buscar restaurantes por ciudad
+buscador.addEventListener("input", aplicarFiltroCiudad);
+
 
 // REGISTRO DE USUARIOS
 
@@ -316,6 +326,16 @@ function actualizarInterfazSesion(autenticado, rol = null) {
     seccionResenas.hidden =
         !autenticado || rolUsuarioActual !== "USUARIO";
 
+    // Mostrar la gestión de restaurantes solo a establecimientos
+    botonMisRestaurantes.hidden =
+        !autenticado || rolUsuarioActual !== "ESTABLECIMIENTO";
+
+    // Limpiar la gestión si no existen permisos de establecimiento
+    if (!autenticado || rolUsuarioActual !== "ESTABLECIMIENTO") {
+
+        limpiarGestionRestaurantes();
+    }
+
     // Limpiar los datos al cerrar sesión
     if (!autenticado) {
 
@@ -419,34 +439,37 @@ const formularioResena = document.getElementById("formResena");
 const selectorRestaurante = document.getElementById("restauranteResena");
 const mensajeResena = document.getElementById("mensajeResena");
 
-// Cargar los restaurantes desde MySQL mediante nuestra API
-async function cargarRestaurantesResena() {
-    try {
-        const respuesta = await fetch("/api/restaurantes");
+// Actualizar el selector de restaurantes para publicar reseñas
+function actualizarSelectorRestaurantes() {
 
-        if (!respuesta.ok) {
-            throw new Error("No se pudieron cargar los restaurantes");
-        }
+    const seleccionAnterior = selectorRestaurante.value;
 
-        const restaurantes = await respuesta.json();
+    selectorRestaurante.replaceChildren();
 
-        // Limpiar las opciones anteriores
-        selectorRestaurante.innerHTML =
-            '<option value="">Selecciona un restaurante</option>';
+    const opcionInicial = document.createElement("option");
 
-        restaurantes.forEach(function (restaurante) {
-            const opcion = document.createElement("option");
+    opcionInicial.value = "";
+    opcionInicial.textContent = "Selecciona un restaurante";
 
-            opcion.value = restaurante.id;
-            opcion.textContent =
-                restaurante.nombre + " (" + restaurante.ciudad + ")";
+    selectorRestaurante.appendChild(opcionInicial);
 
-            selectorRestaurante.appendChild(opcion);
-        });
+    restaurantes.forEach(function (restaurante) {
 
-    } catch (error) {
-        mensajeResena.style.color = "red";
-        mensajeResena.textContent = error.message;
+        const opcion = document.createElement("option");
+
+        opcion.value = restaurante.id;
+
+        opcion.textContent =
+            restaurante.nombre + " (" + restaurante.ciudad + ")";
+
+        selectorRestaurante.appendChild(opcion);
+    });
+
+    // Conservar la selección si el restaurante todavía existe
+    if (restaurantes.some(restaurante =>
+        String(restaurante.id) === seleccionAnterior)) {
+
+        selectorRestaurante.value = seleccionAnterior;
     }
 }
 
@@ -497,8 +520,6 @@ formularioResena.addEventListener("submit", async function (evento) {
     }
 });
 
-// Cargar la lista de restaurantes al abrir FoodRoute
-cargarRestaurantesResena();
 
 
 // OBTENER VALORACIONES REALES
@@ -882,5 +903,721 @@ botonCerrarPerfil.addEventListener("click", function () {
 
     limpiarPerfil();
 });
+// =========================================
+// GESTIÓN DE RESTAURANTES PROPIOS
+// =========================================
+
+// Referencias a los elementos del panel de gestión
+const botonMisRestaurantes =
+    document.getElementById("botonMisRestaurantes");
+
+const seccionMisRestaurantes =
+    document.getElementById("seccionMisRestaurantes");
+
+const botonCerrarGestion =
+    document.getElementById("botonCerrarGestion");
+
+const totalRestaurantesPropios =
+    document.getElementById("totalRestaurantesPropios");
+
+const botonNuevoRestaurante =
+    document.getElementById("botonNuevoRestaurante");
+
+const mensajeGestionRestaurantes =
+    document.getElementById("mensajeGestionRestaurantes");
+
+const contenedorFormularioRestaurante =
+    document.getElementById("contenedorFormularioRestaurante");
+
+const listaRestaurantesPropios =
+    document.getElementById("listaRestaurantesPropios");
+
+// Referencias a los elementos del formulario
+const tituloFormularioRestaurante =
+    document.getElementById("tituloFormularioRestaurante");
+
+const formRestaurante =
+    document.getElementById("formRestaurante");
+
+const idRestauranteEdicion =
+    document.getElementById("idRestauranteEdicion");
+
+const nombreRestaurante =
+    document.getElementById("nombreRestaurante");
+
+const ciudadRestaurante =
+    document.getElementById("ciudadRestaurante");
+
+const categoriaRestaurante =
+    document.getElementById("categoriaRestaurante");
+
+const descripcionRestaurante =
+    document.getElementById("descripcionRestaurante");
+
+const direccionRestaurante =
+    document.getElementById("direccionRestaurante");
+
+const botonGuardarRestaurante =
+    document.getElementById("botonGuardarRestaurante");
+
+const botonCancelarRestaurante =
+    document.getElementById("botonCancelarRestaurante");
+
+const mensajeFormularioRestaurante =
+    document.getElementById("mensajeFormularioRestaurante");
+
+    let versionGestionRestaurantes = 0;
+
+    // Limpiar el panel de gestión de restaurantes
+    function limpiarGestionRestaurantes() {
+        versionGestionRestaurantes++;
+
+            botonGuardarRestaurante.disabled = false;
+            botonCancelarRestaurante.disabled = false;
+            botonNuevoRestaurante.disabled = false;
+            botonMisRestaurantes.disabled = false;
+            botonCerrarGestion.disabled = false;
+
+            seccionMisRestaurantes.hidden = true;
+            contenedorFormularioRestaurante.hidden = true;
+
+        formRestaurante.reset();
+
+        idRestauranteEdicion.value = "";
+
+        totalRestaurantesPropios.textContent = "0";
+
+        listaRestaurantesPropios.replaceChildren();
+
+        mensajeGestionRestaurantes.textContent = "";
+        mensajeFormularioRestaurante.textContent = "";
+
+        tituloFormularioRestaurante.textContent =
+            "Nuevo restaurante";
+
+        botonGuardarRestaurante.textContent =
+            "Crear restaurante";
+    }
+    // Mostrar los restaurantes propios del establecimiento
+    function mostrarRestaurantesPropios(restaurantes) {
+
+        listaRestaurantesPropios.replaceChildren();
+
+        // Actualizar el contador de restaurantes
+        totalRestaurantesPropios.textContent = restaurantes.length;
+
+        // Comprobar si existen restaurantes registrados
+        if (restaurantes.length === 0) {
+
+            const mensaje = document.createElement("p");
+
+            mensaje.textContent =
+                "Todavía no tienes ningún restaurante registrado.";
+
+            listaRestaurantesPropios.appendChild(mensaje);
+
+            return;
+        }
+
+        // Generar una tarjeta por cada restaurante
+        restaurantes.forEach(restaurante => {
+
+            const tarjeta = document.createElement("article");
+            tarjeta.className = "tarjeta-restaurante-propio";
+
+            const nombre = document.createElement("h3");
+            nombre.textContent = restaurante.nombre;
+
+            const ciudad = document.createElement("p");
+            ciudad.textContent = "Ciudad: " + restaurante.ciudad;
+
+            const categoria = document.createElement("p");
+            categoria.textContent = "Categoría: " + restaurante.categoria;
+
+            const descripcion = document.createElement("p");
+            descripcion.textContent =
+                restaurante.descripcion || "Sin descripción";
+
+            const direccion = document.createElement("p");
+            direccion.textContent = "Dirección: " +
+                (restaurante.direccion || "No especificada");
+
+            // Crear el contenedor de los botones
+            const acciones = document.createElement("div");
+            acciones.className = "acciones-restaurante-propio";
+
+            // Botón para editar
+            const botonEditar = document.createElement("button");
+
+            botonEditar.type = "button";
+            botonEditar.textContent = "Editar";
+
+            botonEditar.addEventListener("click", () => {
+                abrirFormularioEdicion(restaurante);
+            });
+
+            // Botón para eliminar
+            const botonEliminar = document.createElement("button");
+
+            botonEliminar.type = "button";
+            botonEliminar.textContent = "Eliminar";
+            botonEliminar.className = "boton-eliminar-restaurante";
+
+            botonEliminar.addEventListener("click", () => {
+                eliminarRestaurantePropio(restaurante);
+            });
+
+            // Incorporar los botones
+            acciones.append(botonEditar, botonEliminar);
+
+            // Incorporar los datos a la tarjeta
+            tarjeta.append(
+                nombre,
+                ciudad,
+                categoria,
+                descripcion,
+                direccion,
+                acciones
+            );
+
+            // Incorporar la tarjeta al listado
+            listaRestaurantesPropios.appendChild(tarjeta);
+        });
+    }
+    // Consultar los restaurantes propios desde la API REST
+    async function cargarRestaurantesPropios() {
+
+        if (rolUsuarioActual !== "ESTABLECIMIENTO") {
+            return;
+        }
+
+        const versionActual = ++versionGestionRestaurantes;
+
+        listaRestaurantesPropios.replaceChildren();
+
+        mensajeGestionRestaurantes.textContent =
+            "Cargando tus restaurantes...";
+
+        mensajeGestionRestaurantes.style.color = "#666666";
+
+        try {
+
+            const respuesta = await fetch(
+                "/api/restaurantes/mis-restaurantes",
+                {
+                    method: "GET",
+                    cache: "no-store",
+                    credentials: "same-origin"
+                }
+            );
+
+            // Ignorar respuestas de peticiones anteriores
+            if (versionActual !== versionGestionRestaurantes ||
+                rolUsuarioActual !== "ESTABLECIMIENTO" ||
+                seccionMisRestaurantes.hidden) {
+                return;
+            }
+
+            // Comprobar si la sesión sigue siendo válida
+            if (respuesta.status === 401) {
+
+                actualizarInterfazSesion(false);
+
+                return;
+            }
+
+            if (!respuesta.ok) {
+
+                const error = await respuesta.json().catch(() => ({}));
+
+                throw new Error(
+                    error.error || "No se pudieron cargar los restaurantes"
+                );
+            }
+
+            const restaurantes = await respuesta.json();
+
+            // Volver a comprobar el estado tras leer la respuesta
+            if (versionActual !== versionGestionRestaurantes ||
+                rolUsuarioActual !== "ESTABLECIMIENTO" ||
+                seccionMisRestaurantes.hidden) {
+                return;
+            }
+
+            mostrarRestaurantesPropios(restaurantes);
+
+            mensajeGestionRestaurantes.textContent = "";
+
+        } catch (error) {
+
+            if (versionActual !== versionGestionRestaurantes ||
+                rolUsuarioActual !== "ESTABLECIMIENTO" ||
+                seccionMisRestaurantes.hidden) {
+                return;
+            }
+
+            listaRestaurantesPropios.replaceChildren();
+
+            totalRestaurantesPropios.textContent = "—";
+
+            mensajeGestionRestaurantes.textContent = error.message;
+
+            mensajeGestionRestaurantes.style.color = "#b91c1c";
+        }
+    }
+    // Abrir el panel de gestión de restaurantes
+    botonMisRestaurantes.addEventListener("click", async () => {
+
+        if (rolUsuarioActual !== "ESTABLECIMIENTO") {
+            return;
+        }
+
+        // Cerrar el perfil personal si está abierto
+        limpiarPerfil();
+
+        // Limpiar los datos anteriores del panel
+        limpiarGestionRestaurantes();
+
+        // Mostrar el panel de gestión
+        seccionMisRestaurantes.hidden = false;
+
+        const versionEsperada = versionGestionRestaurantes + 1;
+
+        // Cargar los restaurantes del establecimiento
+        await cargarRestaurantesPropios();
+
+        // Comprobar que el panel continúa abierto
+        if (rolUsuarioActual !== "ESTABLECIMIENTO" ||
+            seccionMisRestaurantes.hidden ||
+            versionEsperada !== versionGestionRestaurantes) {
+            return;
+        }
+
+        // Desplazarse automáticamente hasta el panel
+        seccionMisRestaurantes.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+    });
+
+    // Cerrar el panel de gestión de restaurantes
+    botonCerrarGestion.addEventListener("click", () => {
+
+        limpiarGestionRestaurantes();
+    });
+    // Abrir el formulario para crear un nuevo restaurante
+    function abrirFormularioCreacion() {
+
+        if (rolUsuarioActual !== "ESTABLECIMIENTO" ||
+            seccionMisRestaurantes.hidden) {
+            return;
+        }
+
+        formRestaurante.reset();
+
+        idRestauranteEdicion.value = "";
+
+        tituloFormularioRestaurante.textContent =
+            "Nuevo restaurante";
+
+        botonGuardarRestaurante.textContent =
+            "Crear restaurante";
+
+        mensajeFormularioRestaurante.textContent = "";
+        mensajeGestionRestaurantes.textContent = "";
+
+        contenedorFormularioRestaurante.hidden = false;
+
+        contenedorFormularioRestaurante.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+
+        nombreRestaurante.focus({ preventScroll: true });
+    }
+    // Abrir el formulario para editar un restaurante existente
+    function abrirFormularioEdicion(restaurante) {
+
+        if (rolUsuarioActual !== "ESTABLECIMIENTO" ||
+            seccionMisRestaurantes.hidden) {
+            return;
+        }
+
+        formRestaurante.reset();
+
+        idRestauranteEdicion.value = restaurante.id;
+
+        nombreRestaurante.value = restaurante.nombre;
+        ciudadRestaurante.value = restaurante.ciudad;
+        categoriaRestaurante.value = restaurante.categoria;
+
+        descripcionRestaurante.value =
+            restaurante.descripcion || "";
+
+        direccionRestaurante.value =
+            restaurante.direccion || "";
+
+        tituloFormularioRestaurante.textContent =
+            "Editar restaurante";
+
+        botonGuardarRestaurante.textContent =
+            "Guardar cambios";
+
+        mensajeFormularioRestaurante.textContent = "";
+        mensajeGestionRestaurantes.textContent = "";
+
+        contenedorFormularioRestaurante.hidden = false;
+
+        contenedorFormularioRestaurante.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+
+        nombreRestaurante.focus({ preventScroll: true });
+    }
+    // Abrir el formulario de creación
+    botonNuevoRestaurante.addEventListener("click", () => {
+
+        abrirFormularioCreacion();
+    });
+
+    // Cancelar la creación o edición de un restaurante
+    botonCancelarRestaurante.addEventListener("click", () => {
+
+        formRestaurante.reset();
+
+        idRestauranteEdicion.value = "";
+
+        mensajeFormularioRestaurante.textContent = "";
+
+        contenedorFormularioRestaurante.hidden = true;
+
+        tituloFormularioRestaurante.textContent =
+            "Nuevo restaurante";
+
+        botonGuardarRestaurante.textContent =
+            "Crear restaurante";
+    });
+    // Enviar el formulario de creación o edición de restaurantes
+    formRestaurante.addEventListener("submit", async (evento) => {
+
+        evento.preventDefault();
+
+        // Comprobar los permisos y evitar envíos duplicados
+        if (rolUsuarioActual !== "ESTABLECIMIENTO" ||
+            seccionMisRestaurantes.hidden ||
+            botonGuardarRestaurante.disabled) {
+            return;
+        }
+
+        const versionActual = versionGestionRestaurantes;
+
+        // Obtener el identificador del restaurante
+        const id = idRestauranteEdicion.value;
+
+        const esEdicion = id !== "";
+
+        // Recoger los datos del formulario
+        const datos = {
+            nombre: nombreRestaurante.value.trim(),
+            ciudad: ciudadRestaurante.value.trim(),
+            categoria: categoriaRestaurante.value.trim(),
+            descripcion: descripcionRestaurante.value.trim(),
+            direccion: direccionRestaurante.value.trim()
+        };
+
+        // Validar los campos obligatorios
+        if (!datos.nombre || !datos.ciudad || !datos.categoria) {
+
+            mensajeFormularioRestaurante.textContent =
+                "El nombre, la ciudad y la categoría son obligatorios.";
+
+            mensajeFormularioRestaurante.style.color = "#b91c1c";
+
+            return;
+        }
+
+        // Determinar la URL y el método HTTP
+        const url = esEdicion
+            ? "/api/restaurantes/" + id
+            : "/api/restaurantes";
+
+        const metodo = esEdicion ? "PUT" : "POST";
+
+        // Deshabilitar los botones durante la petición
+        botonGuardarRestaurante.disabled = true;
+        botonCancelarRestaurante.disabled = true;
+        botonNuevoRestaurante.disabled = true;
+
+        botonMisRestaurantes.disabled = true;
+        botonCerrarGestion.disabled = true;
+
+        listaRestaurantesPropios
+            .querySelectorAll("button")
+            .forEach(boton => boton.disabled = true);
+
+        mensajeFormularioRestaurante.textContent =
+            "Guardando restaurante...";
+
+        mensajeFormularioRestaurante.style.color = "#666666";
+
+        try {
+
+            // Enviar los datos con protección CSRF
+            const respuesta = await fetchConCsrf(url, {
+                method: metodo,
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(datos)
+            });
+
+            const resultado = await respuesta.json().catch(() => ({}));
+
+            // Ignorar respuestas de sesiones o paneles anteriores
+            if (versionActual !== versionGestionRestaurantes ||
+                rolUsuarioActual !== "ESTABLECIMIENTO" ||
+                seccionMisRestaurantes.hidden) {
+                return;
+            }
+
+            // Comprobar si la sesión sigue siendo válida
+            if (respuesta.status === 401) {
+
+                actualizarInterfazSesion(false);
+
+                return;
+            }
+
+            if (!respuesta.ok) {
+
+                throw new Error(
+                    resultado.error || "No se pudo guardar el restaurante"
+                );
+            }
+
+            // Limpiar y ocultar el formulario
+            formRestaurante.reset();
+
+            idRestauranteEdicion.value = "";
+
+            mensajeFormularioRestaurante.textContent = "";
+
+            contenedorFormularioRestaurante.hidden = true;
+
+           // Actualizar el catálogo público
+           await cargarRestaurantes();
+
+           // Comprobar que el panel sigue siendo el mismo
+           if (versionActual !== versionGestionRestaurantes ||
+               rolUsuarioActual !== "ESTABLECIMIENTO" ||
+               seccionMisRestaurantes.hidden) {
+               return;
+           }
+
+           // Actualizar el listado de restaurantes propios
+           const versionRecarga = versionGestionRestaurantes + 1;
+
+           await cargarRestaurantesPropios();
+
+            if (versionRecarga !== versionGestionRestaurantes ||
+                rolUsuarioActual !== "ESTABLECIMIENTO" ||
+                seccionMisRestaurantes.hidden) {
+                return;
+            }
+
+            // Mostrar el mensaje de éxito si se ha cargado el listado
+            if (mensajeGestionRestaurantes.textContent === "") {
+
+                mensajeGestionRestaurantes.textContent = esEdicion
+                    ? "Restaurante actualizado correctamente."
+                    : "Restaurante creado correctamente.";
+
+                mensajeGestionRestaurantes.style.color = "#218838";
+            }
+
+        } catch (error) {
+
+            if (versionActual !== versionGestionRestaurantes ||
+                rolUsuarioActual !== "ESTABLECIMIENTO" ||
+                seccionMisRestaurantes.hidden) {
+                return;
+            }
+
+            mensajeFormularioRestaurante.textContent = error.message;
+
+            mensajeFormularioRestaurante.style.color = "#b91c1c";
+
+        } finally {
+
+            // Restaurar los botones si corresponde al panel actual
+            if (versionActual === versionGestionRestaurantes ||
+                versionActual + 1 === versionGestionRestaurantes) {
+
+                botonGuardarRestaurante.disabled = false;
+                botonCancelarRestaurante.disabled = false;
+                botonNuevoRestaurante.disabled = false;
+
+                botonMisRestaurantes.disabled = false;
+                botonCerrarGestion.disabled = false;
+
+                listaRestaurantesPropios
+                    .querySelectorAll("button")
+                    .forEach(boton => boton.disabled = false);
+            }
+        }
+    });
+    // Eliminar un restaurante propio del establecimiento
+    async function eliminarRestaurantePropio(restaurante) {
+
+        // Comprobar los permisos y el estado del panel
+        if (rolUsuarioActual !== "ESTABLECIMIENTO" ||
+            seccionMisRestaurantes.hidden ||
+            botonGuardarRestaurante.disabled) {
+            return;
+        }
+
+        // Solicitar confirmación antes de eliminar
+        const confirmado = window.confirm(
+            '¿Estás seguro de que deseas eliminar "' +
+            restaurante.nombre +
+            '"?\n\nEsta acción no se puede deshacer.'
+        );
+
+        if (!confirmado) {
+            return;
+        }
+
+        const versionActual = versionGestionRestaurantes;
+        let versionOperacion = versionActual;
+
+        // Deshabilitar los botones durante la petición
+        botonGuardarRestaurante.disabled = true;
+        botonCancelarRestaurante.disabled = true;
+        botonNuevoRestaurante.disabled = true;
+        botonMisRestaurantes.disabled = true;
+        botonCerrarGestion.disabled = true;
+
+        listaRestaurantesPropios
+            .querySelectorAll("button")
+            .forEach(boton => boton.disabled = true);
+
+        mensajeGestionRestaurantes.textContent =
+            "Eliminando restaurante...";
+
+        mensajeGestionRestaurantes.style.color = "#666666";
+
+        try {
+
+            // Enviar la petición DELETE con protección CSRF
+            const respuesta = await fetchConCsrf(
+                "/api/restaurantes/" + restaurante.id,
+                {
+                    method: "DELETE"
+                }
+            );
+
+            // Ignorar respuestas de paneles anteriores
+            if (versionActual !== versionGestionRestaurantes ||
+                rolUsuarioActual !== "ESTABLECIMIENTO" ||
+                seccionMisRestaurantes.hidden) {
+                return;
+            }
+
+            // Comprobar si la sesión sigue siendo válida
+            if (respuesta.status === 401) {
+
+                actualizarInterfazSesion(false);
+
+                return;
+            }
+
+            // Gestionar los errores devueltos por el servidor
+            if (!respuesta.ok) {
+
+                const error = await respuesta.json().catch(() => ({}));
+
+                throw new Error(
+                    error.error || "No se pudo eliminar el restaurante"
+                );
+            }
+
+            // Cerrar el formulario si se estaba editando
+            // el restaurante que acaba de eliminarse
+            if (idRestauranteEdicion.value === String(restaurante.id)) {
+
+                formRestaurante.reset();
+
+                idRestauranteEdicion.value = "";
+
+                mensajeFormularioRestaurante.textContent = "";
+
+                contenedorFormularioRestaurante.hidden = true;
+            }
+
+            // Actualizar el catálogo público
+            await cargarRestaurantes();
+
+            // Comprobar que el panel sigue siendo el mismo
+            if (versionActual !== versionGestionRestaurantes ||
+                rolUsuarioActual !== "ESTABLECIMIENTO" ||
+                seccionMisRestaurantes.hidden) {
+                return;
+            }
+
+            // Actualizar el listado de restaurantes propios
+            versionOperacion = versionGestionRestaurantes + 1;
+
+            await cargarRestaurantesPropios();
+
+            if (versionOperacion !== versionGestionRestaurantes ||
+                rolUsuarioActual !== "ESTABLECIMIENTO" ||
+                seccionMisRestaurantes.hidden) {
+                return;
+            }
+
+            // Mostrar el mensaje de éxito
+            if (mensajeGestionRestaurantes.textContent === "") {
+
+                mensajeGestionRestaurantes.textContent =
+                    "Restaurante eliminado correctamente.";
+
+                mensajeGestionRestaurantes.style.color = "#218838";
+            }
+
+        } catch (error) {
+
+            if (versionOperacion !== versionGestionRestaurantes ||
+                rolUsuarioActual !== "ESTABLECIMIENTO" ||
+                seccionMisRestaurantes.hidden) {
+                return;
+            }
+
+            mensajeGestionRestaurantes.textContent = error.message;
+
+            mensajeGestionRestaurantes.style.color = "#b91c1c";
+
+        } finally {
+
+            // Restaurar los botones del panel actual
+            if (versionOperacion === versionGestionRestaurantes &&
+                rolUsuarioActual === "ESTABLECIMIENTO" &&
+                !seccionMisRestaurantes.hidden) {
+
+                botonGuardarRestaurante.disabled = false;
+                botonCancelarRestaurante.disabled = false;
+                botonNuevoRestaurante.disabled = false;
+                botonMisRestaurantes.disabled = false;
+                botonCerrarGestion.disabled = false;
+
+                listaRestaurantesPropios
+                    .querySelectorAll("button")
+                    .forEach(boton => boton.disabled = false);
+            }
+        }
+    }
+// Cargar el catálogo y el selector de restaurantes
+cargarRestaurantes();
+
 // Revisar la sesión al abrir FoodRoute
 comprobarSesion();

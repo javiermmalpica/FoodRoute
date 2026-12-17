@@ -1,4 +1,3 @@
-
 package com.foodroute.repository;
 
 import com.foodroute.model.Resena;
@@ -11,6 +10,8 @@ public interface ResenaRepository
 
     List<Resena> findByRestauranteId(Long restauranteId);
 
-    List<Resena> findByUsuarioIdOrderByFechaPublicacionDesc(Long usuarioId);
+    List<Resena> findByUsuarioIdOrderByFechaPublicacionDesc(
+            Long usuarioId);
 
+    boolean existsByRestauranteId(Long restauranteId);
 }
