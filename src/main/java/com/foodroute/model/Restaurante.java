@@ -2,6 +2,7 @@
 package com.foodroute.model;
 
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
 @Table(name = "restaurantes")
@@ -25,6 +26,10 @@ public class Restaurante {
 
     @Column(length = 200)
     private String direccion;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "propietario_id")
+    @JsonIgnore
+    private Usuario propietario;
 
     public Restaurante() {
     }
@@ -71,5 +76,13 @@ public class Restaurante {
 
     public void setDireccion(String direccion) {
         this.direccion = direccion;
+    }
+
+    public Usuario getPropietario() {
+        return propietario;
+    }
+
+    public void setPropietario(Usuario propietario) {
+        this.propietario = propietario;
     }
 }

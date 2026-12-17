@@ -17,6 +17,9 @@ import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 import com.foodroute.dto.ResenaPropiaResponse;
 
+import com.foodroute.model.RolUsuario;
+import org.springframework.security.access.AccessDeniedException;
+
 @Service
 public class ResenaService {
 
@@ -34,6 +37,7 @@ public class ResenaService {
         this.usuarioRepository = usuarioRepository;
     }
 
+    @Transactional
     public Long crearResena(
             CrearResenaRequest datos,
             Long usuarioId) {
@@ -67,10 +71,17 @@ public class ResenaService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "El usuario no existe"));
 
+        // Comprobar que el usuario tiene permiso para publicar reseñas
+        if (usuario.getRol() != RolUsuario.USUARIO) {
+            throw new AccessDeniedException(
+                    "Solo los usuarios particulares pueden publicar reseñas");
+        }
+
         Restaurante restaurante = restauranteRepository
                 .findById(datos.getRestauranteId())
                 .orElseThrow(() -> new IllegalArgumentException(
                         "El restaurante no existe"));
+
 
         Resena resena = new Resena();
 

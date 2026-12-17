@@ -33,6 +33,8 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import com.foodroute.model.RolUsuario;
+
 @ExtendWith(MockitoExtension.class)
 class UsuarioServiceTest {
 
@@ -707,5 +709,194 @@ class UsuarioServiceTest {
 
         verify(usuarioRepository, never())
                 .save(any(Usuario.class));
+    }
+
+    // PRUEBAS DEL SISTEMA DE ROLES
+
+    @Test
+    void registrarUsuarioConRolUsuario() {
+
+        RegistroUsuarioRequest datos = new RegistroUsuarioRequest();
+        datos.setNombre("Usuario Test");
+        datos.setEmail("test@example.com");
+        datos.setPassword("Password123");
+        datos.setRol(RolUsuario.USUARIO);
+
+        when(usuarioRepository.existsByEmail("test@example.com"))
+                .thenReturn(false);
+
+        Usuario usuarioGuardado = mock(Usuario.class);
+
+        when(usuarioGuardado.getId()).thenReturn(1L);
+
+        when(usuarioRepository.save(any(Usuario.class)))
+                .thenReturn(usuarioGuardado);
+
+        Long resultado = usuarioService.registrarUsuario(datos);
+
+        ArgumentCaptor<Usuario> captor =
+                ArgumentCaptor.forClass(Usuario.class);
+
+        verify(usuarioRepository).save(captor.capture());
+
+        assertEquals(1L, resultado);
+        assertEquals(RolUsuario.USUARIO, captor.getValue().getRol());
+    }
+
+    @Test
+    void registrarUsuarioConRolEstablecimiento() {
+
+        RegistroUsuarioRequest datos = new RegistroUsuarioRequest();
+        datos.setNombre("Establecimiento Test");
+        datos.setEmail("establecimiento@example.com");
+        datos.setPassword("Password123");
+        datos.setRol(RolUsuario.ESTABLECIMIENTO);
+
+        when(usuarioRepository.existsByEmail("establecimiento@example.com"))
+                .thenReturn(false);
+
+        Usuario usuarioGuardado = mock(Usuario.class);
+
+        when(usuarioGuardado.getId()).thenReturn(2L);
+
+        when(usuarioRepository.save(any(Usuario.class)))
+                .thenReturn(usuarioGuardado);
+
+        Long resultado = usuarioService.registrarUsuario(datos);
+
+        ArgumentCaptor<Usuario> captor =
+                ArgumentCaptor.forClass(Usuario.class);
+
+        verify(usuarioRepository).save(captor.capture());
+
+        assertEquals(2L, resultado);
+
+        assertEquals(
+                RolUsuario.ESTABLECIMIENTO,
+                captor.getValue().getRol()
+        );
+    }
+
+    @Test
+    void registrarUsuarioConRolPredeterminado() {
+
+        RegistroUsuarioRequest datos = new RegistroUsuarioRequest();
+        datos.setNombre("Usuario Test");
+        datos.setEmail("test@example.com");
+        datos.setPassword("Password123");
+
+        // No se especifica ningún rol
+
+        when(usuarioRepository.existsByEmail("test@example.com"))
+                .thenReturn(false);
+
+        Usuario usuarioGuardado = mock(Usuario.class);
+
+        when(usuarioGuardado.getId()).thenReturn(1L);
+
+        when(usuarioRepository.save(any(Usuario.class)))
+                .thenReturn(usuarioGuardado);
+
+        usuarioService.registrarUsuario(datos);
+
+        ArgumentCaptor<Usuario> captor =
+                ArgumentCaptor.forClass(Usuario.class);
+
+        verify(usuarioRepository).save(captor.capture());
+
+        assertEquals(RolUsuario.USUARIO, datos.getRol());
+        assertEquals(RolUsuario.USUARIO, captor.getValue().getRol());
+    }
+
+    @Test
+    void registrarUsuarioConRolNulo() {
+
+        RegistroUsuarioRequest datos = new RegistroUsuarioRequest();
+        datos.setNombre("Usuario Test");
+        datos.setEmail("test@example.com");
+        datos.setPassword("Password123");
+        datos.setRol(null);
+
+        IllegalArgumentException excepcion = assertThrows(
+                IllegalArgumentException.class,
+                () -> usuarioService.registrarUsuario(datos)
+        );
+
+        assertEquals(
+                "El tipo de cuenta es obligatorio",
+                excepcion.getMessage()
+        );
+
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void obtenerRolUsuarioCorrectamente() {
+
+        Usuario usuario = new Usuario();
+        usuario.setRol(RolUsuario.USUARIO);
+
+        when(usuarioRepository.findById(1L))
+                .thenReturn(Optional.of(usuario));
+
+        RolUsuario resultado = usuarioService.obtenerRol(1L);
+
+        assertEquals(RolUsuario.USUARIO, resultado);
+
+        verify(usuarioRepository).findById(1L);
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void obtenerRolEstablecimientoCorrectamente() {
+
+        Usuario usuario = new Usuario();
+        usuario.setRol(RolUsuario.ESTABLECIMIENTO);
+
+        when(usuarioRepository.findById(2L))
+                .thenReturn(Optional.of(usuario));
+
+        RolUsuario resultado = usuarioService.obtenerRol(2L);
+
+        assertEquals(RolUsuario.ESTABLECIMIENTO, resultado);
+
+        verify(usuarioRepository).findById(2L);
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void obtenerRolConIdNulo() {
+
+        IllegalArgumentException excepcion = assertThrows(
+                IllegalArgumentException.class,
+                () -> usuarioService.obtenerRol(null)
+        );
+
+        assertEquals(
+                "El identificador del usuario es obligatorio",
+                excepcion.getMessage()
+        );
+
+        verifyNoInteractions(usuarioRepository);
+    }
+
+    @Test
+    void obtenerRolConUsuarioInexistente() {
+
+        when(usuarioRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        IllegalArgumentException excepcion = assertThrows(
+                IllegalArgumentException.class,
+                () -> usuarioService.obtenerRol(999L)
+        );
+
+        assertEquals(
+                "El usuario no existe",
+                excepcion.getMessage()
+        );
+
+        verify(usuarioRepository).findById(999L);
+        verify(usuarioRepository, never()).save(any(Usuario.class));
     }
 }

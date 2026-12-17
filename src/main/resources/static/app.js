@@ -196,6 +196,29 @@ cargarRestaurantes();
 
 const formularioRegistro = document.getElementById("formRegistro");
 const mensajeRegistro = document.getElementById("mensajeRegistro");
+const rolRegistro = document.getElementById("rolRegistro");
+const descripcionRolRegistro = document.getElementById("descripcionRolRegistro");
+
+// Mostrar la descripción del tipo de cuenta seleccionado
+function actualizarDescripcionRol() {
+
+    if (rolRegistro.value === "ESTABLECIMIENTO") {
+
+        descripcionRolRegistro.textContent =
+            "Registra y gestiona tus propios establecimientos.";
+
+    } else {
+
+        descripcionRolRegistro.textContent =
+            "Descubre restaurantes y comparte tus experiencias gastronómicas.";
+    }
+}
+
+// Actualizar la descripción al cambiar el tipo de cuenta
+rolRegistro.addEventListener("change", actualizarDescripcionRol);
+
+// Mostrar la descripción inicial
+actualizarDescripcionRol();
 
 formularioRegistro.addEventListener("submit", async function (evento) {
 
@@ -204,6 +227,7 @@ formularioRegistro.addEventListener("submit", async function (evento) {
     const nombre = document.getElementById("nombreRegistro").value.trim();
     const email = document.getElementById("emailRegistro").value.trim();
     const password = document.getElementById("passwordRegistro").value;
+    const rol = rolRegistro.value;
 
     mensajeRegistro.textContent = "Registrando usuario...";
 
@@ -216,7 +240,8 @@ formularioRegistro.addEventListener("submit", async function (evento) {
             body: JSON.stringify({
                 nombre: nombre,
                 email: email,
-                password: password
+                password: password,
+                rol: rol
             })
         });
 
@@ -230,6 +255,7 @@ formularioRegistro.addEventListener("submit", async function (evento) {
         mensajeRegistro.style.color = "green";
 
         formularioRegistro.reset();
+        actualizarDescripcionRol();
 
     } catch (error) {
         mensajeRegistro.textContent = error.message;
@@ -244,21 +270,70 @@ const mensajeLogin = document.getElementById("mensajeLogin");
 const panelSesion = document.getElementById("panelSesion");
 const botonLogout = document.getElementById("botonLogout");
 
-// Mostrar la interfaz según la sesión
-function actualizarInterfazSesion(autenticado) {
+const rolSesion = document.getElementById("rolSesion");
+const rolPerfil = document.getElementById("rolPerfil");
+const seccionResenas = document.getElementById("seccionResenas");
+
+// Mostrar el tipo de cuenta del usuario
+function mostrarIndicadorRol(elemento, rol) {
+
+    elemento.classList.remove(
+        "rol-usuario",
+        "rol-establecimiento"
+    );
+
+    if (rol === "USUARIO") {
+
+        elemento.textContent = "Usuario particular";
+        elemento.classList.add("rol-usuario");
+
+    } else if (rol === "ESTABLECIMIENTO") {
+
+        elemento.textContent = "Establecimiento";
+        elemento.classList.add("rol-establecimiento");
+
+    } else {
+
+        elemento.textContent = "";
+    }
+}
+
+let rolUsuarioActual = null;
+
+// Mostrar la interfaz según la sesión y el tipo de cuenta
+function actualizarInterfazSesion(autenticado, rol = null) {
 
     formularioLogin.hidden = autenticado;
     panelSesion.hidden = !autenticado;
 
+    // Guardar el rol del usuario autenticado
+    rolUsuarioActual = autenticado ? rol : null;
+
+    // Mostrar el indicador del tipo de cuenta
+    mostrarIndicadorRol(rolSesion, rolUsuarioActual);
+
+    // Mostrar la publicación de reseñas solo a usuarios particulares
+    seccionResenas.hidden =
+        !autenticado || rolUsuarioActual !== "USUARIO";
+
+    // Limpiar los datos al cerrar sesión
     if (!autenticado) {
+
         limpiarPerfil();
+        mostrarIndicadorRol(rolPerfil, null);
+
+        formularioResena.reset();
+        mensajeResena.textContent = "";
     }
 }
 
 // Comprobar si existe una sesión al cargar la página
 async function comprobarSesion() {
     try {
-        const respuesta = await fetch("/api/usuarios/sesion");
+        const respuesta = await fetch("/api/usuarios/sesion", {
+            cache: "no-store",
+            credentials: "same-origin"
+        });
 
         if (respuesta.status === 401) {
             actualizarInterfazSesion(false);
@@ -270,7 +345,11 @@ async function comprobarSesion() {
         }
 
         const datos = await respuesta.json();
-        actualizarInterfazSesion(datos.autenticado === true);
+
+        actualizarInterfazSesion(
+            datos.autenticado === true,
+            datos.rol
+        );
 
     } catch (error) {
         console.error(error);
@@ -302,10 +381,9 @@ formularioLogin.addEventListener("submit", async function (evento) {
         if (!respuesta.ok) {
             throw new Error(resultado.error || "No se pudo iniciar sesión");
         }
-
-        formularioLogin.reset();
-        mensajeLogin.textContent = "";
-        actualizarInterfazSesion(true);
+formularioLogin.reset();
+mensajeLogin.textContent = "";
+actualizarInterfazSesion(true, resultado.rol);
 
     } catch (error) {
         mensajeLogin.style.color = "red";
@@ -333,8 +411,7 @@ botonLogout.addEventListener("click", async function () {
     }
 });
 
-// Revisar la sesión al abrir FoodRoute
-comprobarSesion();
+
 
  // PUBLICACIÓN DE RESEÑAS
 
@@ -496,6 +573,8 @@ function mostrarDatosPerfil(perfil) {
     ciudadPerfil.value = perfil.ciudad || "";
 
     nombrePerfilCabecera.textContent = perfil.nombre;
+
+    mostrarIndicadorRol(rolPerfil, rolUsuarioActual);
 
     ciudadPerfilCabecera.textContent =
         perfil.ciudad || "Ciudad no especificada";
@@ -735,6 +814,7 @@ function limpiarPerfil() {
     nombrePerfilCabecera.textContent = "";
     ciudadPerfilCabecera.textContent = "";
     fechaRegistroPerfil.textContent = "";
+    mostrarIndicadorRol(rolPerfil, null);
 
     totalResenasPerfil.textContent = "0";
     mediaResenasPerfil.textContent = "—";
@@ -802,3 +882,5 @@ botonCerrarPerfil.addEventListener("click", function () {
 
     limpiarPerfil();
 });
+// Revisar la sesión al abrir FoodRoute
+comprobarSesion();

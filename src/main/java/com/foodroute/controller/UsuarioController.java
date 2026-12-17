@@ -16,6 +16,7 @@ import jakarta.servlet.http.HttpSession;
 
 import com.foodroute.dto.PerfilUsuarioResponse;
 import com.foodroute.dto.ActualizarPerfilRequest;
+import com.foodroute.model.RolUsuario;
 
 @RestController
 @RequestMapping("/api/usuarios")
@@ -54,6 +55,9 @@ public class UsuarioController {
         try {
             Long usuarioId = usuarioService.comprobarCredenciales(datos);
 
+            // Obtener el rol real del usuario
+            RolUsuario rol = usuarioService.obtenerRol(usuarioId);
+
             // Invalidar una sesión anterior si existe
             HttpSession anterior = request.getSession(false);
 
@@ -69,7 +73,8 @@ public class UsuarioController {
 
             return ResponseEntity.ok(Map.of(
                     "mensaje", "Inicio de sesión correcto",
-                    "usuarioId", usuarioId
+                    "usuarioId", usuarioId,
+                    "rol", rol
             ));
 
         } catch (IllegalArgumentException e) {
@@ -110,10 +115,25 @@ public class UsuarioController {
 
         Long usuarioId = (Long) sesion.getAttribute("usuarioId");
 
-        return ResponseEntity.ok(Map.of(
-                "autenticado", true,
-                "usuarioId", usuarioId
-        ));
+        try {
+
+            // Obtener el rol actualizado desde la base de datos
+            RolUsuario rol = usuarioService.obtenerRol(usuarioId);
+
+            return ResponseEntity.ok(Map.of(
+                    "autenticado", true,
+                    "usuarioId", usuarioId,
+                    "rol", rol
+            ));
+
+        } catch (IllegalArgumentException e) {
+
+            // Invalidar la sesión si el usuario ya no existe
+            sesion.invalidate();
+
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("autenticado", false));
+        }
     }
 
     @GetMapping("/perfil")

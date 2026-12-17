@@ -34,6 +34,8 @@ import java.time.LocalDateTime;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
+import com.foodroute.model.RolUsuario;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 class SecurityConfigTest {
@@ -162,8 +164,9 @@ class SecurityConfigTest {
                 .andExpect(jsonPath("$.mensaje")
                         .value("Usuario registrado correctamente"));
 
-        verify(usuarioService)
-                .registrarUsuario(any(RegistroUsuarioRequest.class));
+        verify(usuarioService).registrarUsuario(
+                argThat(datos -> datos.getRol() == RolUsuario.USUARIO)
+        );
     }
 
     // PS-06: Inicio de sesión sin token CSRF
@@ -186,17 +189,23 @@ class SecurityConfigTest {
                 any(LoginUsuarioRequest.class)))
                 .thenReturn(1L);
 
+        when(usuarioService.obtenerRol(1L))
+                .thenReturn(RolUsuario.USUARIO);
+
         mockMvc.perform(post("/api/usuarios/login")
                         .with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(datosLogin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.usuarioId").value(1))
+                .andExpect(jsonPath("$.rol").value("USUARIO"))
                 .andExpect(request()
                         .sessionAttribute("usuarioId", 1L));
 
         verify(usuarioService)
                 .comprobarCredenciales(any(LoginUsuarioRequest.class));
+
+        verify(usuarioService).obtenerRol(1L);
     }
 
     // PS-08: Cierre de sesión sin token CSRF
@@ -262,6 +271,9 @@ class SecurityConfigTest {
     @Test
     void publicarResenaConTokenValido() throws Exception {
 
+        when(usuarioService.obtenerRol(1L))
+                .thenReturn(RolUsuario.USUARIO);
+
         when(resenaService.crearResena(
                 any(CrearResenaRequest.class), eq(1L)))
                 .thenReturn(10L);
@@ -275,6 +287,8 @@ class SecurityConfigTest {
                 .andExpect(jsonPath("$.id").value(10))
                 .andExpect(jsonPath("$.mensaje")
                         .value("Reseña publicada correctamente"));
+
+        verify(usuarioService).obtenerRol(1L);
 
         verify(resenaService).crearResena(
                 any(CrearResenaRequest.class), eq(1L));
@@ -528,5 +542,196 @@ class SecurityConfigTest {
 
         // 4. Verificar la llamada al servicio
         verify(resenaService).obtenerResenasPropias(1L);
+    }
+
+    // PRUEBAS DE SEGURIDAD DEL SISTEMA DE ROLES
+
+    private String datosRegistroConRol(String rolJson) {
+
+        return """
+                {
+                    "nombre": "Usuario Seguridad",
+                    "email": "seguridad@example.com",
+                    "password": "Password123",
+                    "rol": %s
+                }
+                """.formatted(rolJson);
+    }
+
+    // PS-22: Registro con rol USUARIO
+    @Test
+    void registrarUsuarioConRolUsuario() throws Exception {
+
+        when(usuarioService.registrarUsuario(
+                any(RegistroUsuarioRequest.class)))
+                .thenReturn(1L);
+
+        mockMvc.perform(post("/api/usuarios/registro")
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRegistroConRol("\"USUARIO\"")))
+                .andExpect(status().isCreated());
+
+        verify(usuarioService).registrarUsuario(
+                argThat(datos -> datos.getRol() == RolUsuario.USUARIO)
+        );
+    }
+
+    // PS-23: Registro con rol ESTABLECIMIENTO
+    @Test
+    void registrarUsuarioConRolEstablecimiento() throws Exception {
+
+        when(usuarioService.registrarUsuario(
+                any(RegistroUsuarioRequest.class)))
+                .thenReturn(2L);
+
+        mockMvc.perform(post("/api/usuarios/registro")
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRegistroConRol("\"ESTABLECIMIENTO\"")))
+                .andExpect(status().isCreated());
+
+        verify(usuarioService).registrarUsuario(
+                argThat(datos ->
+                        datos.getRol() == RolUsuario.ESTABLECIMIENTO)
+        );
+    }
+
+    // PS-24: Rechazar el rol ADMIN
+    @Test
+    void registrarUsuarioConRolNoPermitido() throws Exception {
+
+        mockMvc.perform(post("/api/usuarios/registro")
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRegistroConRol("\"ADMIN\"")))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(usuarioService);
+    }
+
+    // PS-25: Rechazar un rol nulo
+    @Test
+    void registrarUsuarioConRolNulo() throws Exception {
+
+        when(usuarioService.registrarUsuario(
+                any(RegistroUsuarioRequest.class)))
+                .thenThrow(new IllegalArgumentException(
+                        "El tipo de cuenta es obligatorio"));
+
+        mockMvc.perform(post("/api/usuarios/registro")
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRegistroConRol("null")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error")
+                        .value("El tipo de cuenta es obligatorio"));
+
+        verify(usuarioService).registrarUsuario(
+                argThat(datos -> datos.getRol() == null)
+        );
+    }
+
+    // PS-26: Rechazar un rol numérico
+    @Test
+    void registrarUsuarioConRolNumerico() throws Exception {
+
+        mockMvc.perform(post("/api/usuarios/registro")
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRegistroConRol("1")))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(usuarioService);
+    }
+
+    // PS-27: Rechazar un rol numérico como texto
+    @Test
+    void registrarUsuarioConRolNumericoComoTexto()
+            throws Exception {
+
+        mockMvc.perform(post("/api/usuarios/registro")
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosRegistroConRol("\"1\"")))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(usuarioService);
+    }
+
+    // PS-28: Impedir que un establecimiento publique reseñas
+    @Test
+    void publicarResenaComoEstablecimientoConTokenValido()
+            throws Exception {
+
+        MockHttpSession sesion = new MockHttpSession();
+        sesion.setAttribute("usuarioId", 2L);
+
+        when(usuarioService.obtenerRol(2L))
+                .thenReturn(RolUsuario.ESTABLECIMIENTO);
+
+        mockMvc.perform(post("/api/resenas")
+                        .session(sesion)
+                        .with(csrf().asHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosResena()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value(
+                        "Solo los usuarios particulares pueden publicar reseñas"));
+
+        verify(usuarioService).obtenerRol(2L);
+        verifyNoInteractions(resenaService);
+    }
+
+    // PS-29: Bloquear una publicación con token CSRF inválido
+    @Test
+    void publicarResenaConTokenInvalido()
+            throws Exception {
+
+        mockMvc.perform(post("/api/resenas")
+                        .session(crearSesion())
+                        .with(csrf().asHeader().useInvalidToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosResena()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(usuarioService, resenaService);
+    }
+
+    // PS-30: Permitir la consulta pública de reseñas
+    @Test
+    void consultarResenasSinAutenticacion()
+            throws Exception {
+
+        when(resenaService.obtenerResenasRestaurante(1L))
+                .thenReturn(List.of());
+
+        mockMvc.perform(get("/api/resenas/restaurante/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+
+        verify(resenaService).obtenerResenasRestaurante(1L);
+        verifyNoInteractions(usuarioService);
+    }
+
+    // PS-31: Recuperar el rol de una sesión comercial
+    @Test
+    void comprobarSesionComoEstablecimiento()
+            throws Exception {
+
+        MockHttpSession sesion = new MockHttpSession();
+        sesion.setAttribute("usuarioId", 2L);
+
+        when(usuarioService.obtenerRol(2L))
+                .thenReturn(RolUsuario.ESTABLECIMIENTO);
+
+        mockMvc.perform(get("/api/usuarios/sesion")
+                        .session(sesion))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.autenticado").value(true))
+                .andExpect(jsonPath("$.usuarioId").value(2))
+                .andExpect(jsonPath("$.rol").value("ESTABLECIMIENTO"));
+
+        verify(usuarioService).obtenerRol(2L);
     }
 }

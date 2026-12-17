@@ -28,11 +28,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.foodroute.dto.ResenaPropiaResponse;
 
+import com.foodroute.service.UsuarioService;
+
+import com.foodroute.model.RolUsuario;
+import org.springframework.security.access.AccessDeniedException;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 @ExtendWith(MockitoExtension.class)
 class ResenaControllerTest {
 
     @Mock
     private ResenaService resenaService;
+
+    @Mock
+    private UsuarioService usuarioService;
 
     private MockMvc mockMvc;
 
@@ -40,7 +50,7 @@ class ResenaControllerTest {
     void configurar() {
 
         ResenaController controlador =
-                new ResenaController(resenaService);
+                new ResenaController(resenaService, usuarioService);
 
         mockMvc = MockMvcBuilders
                 .standaloneSetup(controlador)
@@ -72,6 +82,9 @@ class ResenaControllerTest {
     // PC-12: Publicación correcta
     @Test
     void publicarResenaCorrectamente() throws Exception {
+
+        when(usuarioService.obtenerRol(1L))
+                .thenReturn(RolUsuario.USUARIO);
 
         when(resenaService.crearResena(
                 any(CrearResenaRequest.class), eq(1L)))
@@ -132,6 +145,8 @@ class ResenaControllerTest {
                     "comentario": "Comentario de prueba"
                 }
                 """;
+        when(usuarioService.obtenerRol(1L))
+                .thenReturn(RolUsuario.USUARIO);
 
         when(resenaService.crearResena(
                 any(CrearResenaRequest.class), eq(1L)))
@@ -158,6 +173,8 @@ class ResenaControllerTest {
                     "comentario": "Comentario de prueba"
                 }
                 """;
+        when(usuarioService.obtenerRol(1L))
+                .thenReturn(RolUsuario.USUARIO);
 
         when(resenaService.crearResena(
                 any(CrearResenaRequest.class), eq(1L)))
@@ -185,6 +202,8 @@ class ResenaControllerTest {
                     "comentario": "%s"
                 }
                 """.formatted("a".repeat(1001));
+        when(usuarioService.obtenerRol(1L))
+                .thenReturn(RolUsuario.USUARIO);
 
         when(resenaService.crearResena(
                 any(CrearResenaRequest.class), eq(1L)))
@@ -207,6 +226,9 @@ class ResenaControllerTest {
         MockHttpSession sesion = new MockHttpSession();
 
         sesion.setAttribute("usuarioId", 25L);
+
+        when(usuarioService.obtenerRol(25L))
+                .thenReturn(RolUsuario.USUARIO);
 
         when(resenaService.crearResena(
                 any(CrearResenaRequest.class), eq(25L)))
@@ -422,5 +444,98 @@ class ResenaControllerTest {
 
         // 3. Verificar la llamada al servicio
         verify(resenaService).obtenerResenasPropias(1L);
+    }
+
+    // PRUEBAS DE AUTORIZACIÓN DE ROLES
+
+    @Test
+    void publicarResenaComoEstablecimiento() throws Exception {
+
+        MockHttpSession sesion = new MockHttpSession();
+        sesion.setAttribute("usuarioId", 2L);
+
+        when(usuarioService.obtenerRol(2L))
+                .thenReturn(RolUsuario.ESTABLECIMIENTO);
+
+        mockMvc.perform(post("/api/resenas")
+                        .session(sesion)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosResena()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value(
+                        "Solo los usuarios particulares pueden publicar reseñas"));
+
+        verify(usuarioService).obtenerRol(2L);
+
+        verifyNoInteractions(resenaService);
+    }
+
+    @Test
+    void publicarResenaConRolNulo() throws Exception {
+
+        when(usuarioService.obtenerRol(1L))
+                .thenReturn(null);
+
+        mockMvc.perform(post("/api/resenas")
+                        .session(crearSesion())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosResena()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value(
+                        "Solo los usuarios particulares pueden publicar reseñas"));
+
+        verify(usuarioService).obtenerRol(1L);
+
+        verifyNoInteractions(resenaService);
+    }
+
+    @Test
+    void publicarResenaConUsuarioInexistente() throws Exception {
+
+        MockHttpSession sesion = crearSesion();
+
+        when(usuarioService.obtenerRol(1L))
+                .thenThrow(new IllegalArgumentException(
+                        "El usuario no existe"));
+
+        mockMvc.perform(post("/api/resenas")
+                        .session(sesion)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosResena()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error")
+                        .value("La sesión ya no es válida"));
+
+        assertTrue(sesion.isInvalid());
+
+        verify(usuarioService).obtenerRol(1L);
+
+        verifyNoInteractions(resenaService);
+    }
+
+    @Test
+    void publicarResenaConAccesoDenegadoPorServicio()
+            throws Exception {
+
+        when(usuarioService.obtenerRol(1L))
+                .thenReturn(RolUsuario.USUARIO);
+
+        when(resenaService.crearResena(
+                any(CrearResenaRequest.class), eq(1L)))
+                .thenThrow(new AccessDeniedException(
+                        "Solo los usuarios particulares pueden publicar reseñas"));
+
+        mockMvc.perform(post("/api/resenas")
+                        .session(crearSesion())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datosResena()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value(
+                        "Solo los usuarios particulares pueden publicar reseñas"));
+
+        verify(usuarioService).obtenerRol(1L);
+
+        verify(resenaService).crearResena(
+                any(CrearResenaRequest.class), eq(1L));
     }
 }

@@ -26,6 +26,9 @@ import static org.mockito.Mockito.*;
 
 import com.foodroute.dto.ResenaPropiaResponse;
 
+import com.foodroute.model.RolUsuario;
+import org.springframework.security.access.AccessDeniedException;
+
 @ExtendWith(MockitoExtension.class)
 class ResenaServiceTest {
 
@@ -62,6 +65,8 @@ class ResenaServiceTest {
     private void prepararGuardadoCorrecto() {
 
         Usuario usuario = new Usuario();
+        usuario.setRol(RolUsuario.USUARIO);
+
         Restaurante restaurante = new Restaurante();
 
         when(usuarioRepository.findById(1L))
@@ -289,8 +294,11 @@ class ResenaServiceTest {
 
         CrearResenaRequest datos = crearDatosValidos();
 
+        Usuario usuario = new Usuario();
+        usuario.setRol(RolUsuario.USUARIO);
+
         when(usuarioRepository.findById(1L))
-                .thenReturn(Optional.of(new Usuario()));
+                .thenReturn(Optional.of(usuario));
 
         when(restauranteRepository.findById(1L))
                 .thenReturn(Optional.empty());
@@ -670,5 +678,104 @@ class ResenaServiceTest {
                 .findByUsuarioIdOrderByFechaPublicacionDesc(1L);
 
         verifyNoInteractions(restauranteRepository);
+    }
+
+    // PRUEBAS DE AUTORIZACIÓN DE ROLES
+
+    @Test
+    void crearResenaConRolUsuario() {
+
+        // 1. Preparar los datos
+        CrearResenaRequest datos = crearDatosValidos();
+
+        prepararGuardadoCorrecto();
+
+        // 2. Ejecutar el método
+        Long resultado = resenaService.crearResena(datos, 1L);
+
+        // 3. Capturar la reseña enviada al repositorio
+        ArgumentCaptor<Resena> captor =
+                ArgumentCaptor.forClass(Resena.class);
+
+        verify(resenaRepository).save(captor.capture());
+
+        // 4. Comprobar el resultado y el rol del autor
+        assertEquals(1L, resultado);
+
+        assertEquals(
+                RolUsuario.USUARIO,
+                captor.getValue().getUsuario().getRol()
+        );
+
+        verify(usuarioRepository).findById(1L);
+        verify(restauranteRepository).findById(1L);
+    }
+
+    @Test
+    void crearResenaConRolEstablecimiento() {
+
+        // 1. Preparar los datos
+        CrearResenaRequest datos = crearDatosValidos();
+
+        Usuario usuario = new Usuario();
+        usuario.setRol(RolUsuario.ESTABLECIMIENTO);
+
+        // 2. Simular la recuperación del usuario
+        when(usuarioRepository.findById(2L))
+                .thenReturn(Optional.of(usuario));
+
+        // 3. Comprobar que se deniega el acceso
+        AccessDeniedException excepcion = assertThrows(
+                AccessDeniedException.class,
+                () -> resenaService.crearResena(datos, 2L)
+        );
+
+        // 4. Comprobar el mensaje de error
+        assertEquals(
+                "Solo los usuarios particulares pueden publicar reseñas",
+                excepcion.getMessage()
+        );
+
+        // 5. Verificar que no se almacena ninguna reseña
+        verify(usuarioRepository).findById(2L);
+
+        verifyNoInteractions(
+                restauranteRepository,
+                resenaRepository
+        );
+    }
+
+    @Test
+    void crearResenaConRolNulo() {
+
+        // 1. Preparar los datos
+        CrearResenaRequest datos = crearDatosValidos();
+
+        Usuario usuario = new Usuario();
+        usuario.setRol(null);
+
+        // 2. Simular un usuario sin rol válido
+        when(usuarioRepository.findById(3L))
+                .thenReturn(Optional.of(usuario));
+
+        // 3. Comprobar que se deniega el acceso
+        AccessDeniedException excepcion = assertThrows(
+                AccessDeniedException.class,
+                () -> resenaService.crearResena(datos, 3L)
+        );
+
+        // 4. Comprobar el mensaje de error
+        assertEquals(
+                "Solo los usuarios particulares pueden publicar reseñas",
+                excepcion.getMessage()
+        );
+
+        // 5. Verificar que no se almacena ninguna reseña
+        verify(usuarioRepository).findById(3L);
+
+        verifyNoInteractions(
+                restauranteRepository,
+                resenaRepository
+        );
     }
 }

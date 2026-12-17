@@ -1,6 +1,6 @@
 -- FoodRoute - Script de instalación de base de datos
 -- Proyecto Intermodular DAW
--- Sprint 2: Incorporación del módulo de perfiles
+-- Sprint 2: Perfiles, roles y autorización de permisos
 
 CREATE DATABASE IF NOT EXISTS foodroute
     CHARACTER SET utf8mb4
@@ -8,27 +8,44 @@ CREATE DATABASE IF NOT EXISTS foodroute
 
 USE foodroute;
 
--- Tabla de restaurantes
+-- =====================================================
+-- TABLA DE USUARIOS
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS usuarios (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    email VARCHAR(150) NOT NULL UNIQUE,
+    ciudad VARCHAR(100) NULL,
+    rol VARCHAR(20) NOT NULL DEFAULT 'USUARIO',
+    password_hash VARCHAR(255) NOT NULL,
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT chk_usuario_rol
+        CHECK (rol IN ('USUARIO', 'ESTABLECIMIENTO'))
+);
+
+-- =====================================================
+-- TABLA DE RESTAURANTES
+-- =====================================================
+
 CREATE TABLE IF NOT EXISTS restaurantes (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(100) NOT NULL,
     ciudad VARCHAR(100) NOT NULL,
     categoria VARCHAR(100) NOT NULL,
     descripcion TEXT,
-    direccion VARCHAR(200)
+    direccion VARCHAR(200),
+    propietario_id BIGINT NULL,
+
+    CONSTRAINT fk_restaurante_propietario
+        FOREIGN KEY (propietario_id) REFERENCES usuarios(id)
 );
 
--- Tabla de usuarios
-CREATE TABLE IF NOT EXISTS usuarios (
-    id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    nombre VARCHAR(100) NOT NULL,
-    email VARCHAR(150) NOT NULL UNIQUE,
-    ciudad VARCHAR(100) NULL,
-    password_hash VARCHAR(255) NOT NULL,
-    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- =====================================================
+-- TABLA DE RESEÑAS
+-- =====================================================
 
--- Tabla de reseñas
 CREATE TABLE IF NOT EXISTS resenas (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     usuario_id BIGINT NOT NULL,
@@ -47,7 +64,11 @@ CREATE TABLE IF NOT EXISTS resenas (
         CHECK (puntuacion BETWEEN 1 AND 5)
 );
 
--- Restaurantes de ejemplo
+-- =====================================================
+-- RESTAURANTES DE EJEMPLO
+-- =====================================================
+
+-- Los restaurantes iniciales no tienen propietario asignado.
 -- Se evita insertarlos de nuevo si ya existen.
 
 INSERT INTO restaurantes (nombre, ciudad, categoria)

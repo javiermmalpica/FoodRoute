@@ -12,6 +12,8 @@ import com.foodroute.dto.PerfilUsuarioResponse;
 import com.foodroute.dto.ActualizarPerfilRequest;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.foodroute.model.RolUsuario;
+
 @Service
 public class UsuarioService {
 
@@ -56,10 +58,18 @@ public class UsuarioService {
             throw new IllegalArgumentException(
                     "El correo electrónico ya está registrado");
         }
+        // Validar el tipo de cuenta
+        RolUsuario rol = datos.getRol();
 
+        if (rol == null) {
+            throw new IllegalArgumentException(
+                    "El tipo de cuenta es obligatorio"
+            );
+        }
         Usuario usuario = new Usuario();
         usuario.setNombre(nombre);
         usuario.setEmail(email);
+        usuario.setRol(rol);
 
         // Guardamos un hash, nunca la contraseña original
         usuario.setPasswordHash(passwordEncoder.encode(password));
@@ -172,6 +182,24 @@ public class UsuarioService {
 
         // Devolver el perfil actualizado
         return convertirAPerfilResponse(actualizado);
+    }
+
+    @Transactional(readOnly = true)
+    public RolUsuario obtenerRol(Long usuarioId) {
+
+        // 1. Validar el identificador
+        if (usuarioId == null) {
+            throw new IllegalArgumentException(
+                    "El identificador del usuario es obligatorio");
+        }
+
+        // 2. Buscar el usuario en la base de datos
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "El usuario no existe"));
+
+        // 3. Devolver el rol del usuario
+        return usuario.getRol();
     }
 
 }

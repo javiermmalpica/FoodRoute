@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
+
 @Entity
 @Table(name = "usuarios")
 public class Usuario {
@@ -21,6 +22,9 @@ public class Usuario {
 
     @Column(length = 100)
     private String ciudad;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, columnDefinition = "VARCHAR(20)")
+    private RolUsuario rol = RolUsuario.USUARIO;
 
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
@@ -69,5 +73,13 @@ public class Usuario {
 
     public void setCiudad(String ciudad) {
         this.ciudad = ciudad;
+    }
+
+    public RolUsuario getRol() {
+        return rol;
+    }
+
+    public void setRol(RolUsuario rol) {
+        this.rol = rol;
     }
 }

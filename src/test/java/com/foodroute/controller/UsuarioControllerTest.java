@@ -30,6 +30,8 @@ import java.time.LocalDateTime;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
+import com.foodroute.model.RolUsuario;
+
 @ExtendWith(MockitoExtension.class)
 class UsuarioControllerTest {
 
@@ -140,6 +142,9 @@ class UsuarioControllerTest {
                 any(LoginUsuarioRequest.class)))
                 .thenReturn(1L);
 
+        when(usuarioService.obtenerRol(1L))
+                .thenReturn(RolUsuario.USUARIO);
+
         MvcResult resultado = mockMvc.perform(
                         post("/api/usuarios/login")
                                 .contentType(MediaType.APPLICATION_JSON)
@@ -148,6 +153,7 @@ class UsuarioControllerTest {
                 .andExpect(jsonPath("$.mensaje")
                         .value("Inicio de sesión correcto"))
                 .andExpect(jsonPath("$.usuarioId").value(1))
+                .andExpect(jsonPath("$.rol").value("USUARIO"))
                 .andReturn();
 
         HttpSession sesion =
@@ -155,6 +161,8 @@ class UsuarioControllerTest {
 
         assertNotNull(sesion);
         assertEquals(1L, sesion.getAttribute("usuarioId"));
+
+        verify(usuarioService).obtenerRol(1L);
     }
 
     // PC-05: Credenciales incorrectas
@@ -192,6 +200,9 @@ class UsuarioControllerTest {
                 any(LoginUsuarioRequest.class)))
                 .thenReturn(1L);
 
+        when(usuarioService.obtenerRol(1L))
+                .thenReturn(RolUsuario.USUARIO);
+
         MvcResult resultado = mockMvc.perform(
                         post("/api/usuarios/login")
                                 .session(sesionAnterior)
@@ -199,6 +210,7 @@ class UsuarioControllerTest {
                                 .content(datosLogin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.usuarioId").value(1))
+                .andExpect(jsonPath("$.rol").value("USUARIO"))
                 .andReturn();
 
         HttpSession sesionNueva =
@@ -211,6 +223,8 @@ class UsuarioControllerTest {
 
         assertEquals(1L,
                 sesionNueva.getAttribute("usuarioId"));
+
+        verify(usuarioService).obtenerRol(1L);
     }
 
     // PC-07: Cierre de sesión autenticada
@@ -252,13 +266,17 @@ class UsuarioControllerTest {
 
         sesion.setAttribute("usuarioId", 1L);
 
+        when(usuarioService.obtenerRol(1L))
+                .thenReturn(RolUsuario.USUARIO);
+
         mockMvc.perform(get("/api/usuarios/sesion")
                         .session(sesion))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.autenticado").value(true))
-                .andExpect(jsonPath("$.usuarioId").value(1));
+                .andExpect(jsonPath("$.usuarioId").value(1))
+                .andExpect(jsonPath("$.rol").value("USUARIO"));
 
-        verifyNoInteractions(usuarioService);
+        verify(usuarioService).obtenerRol(1L);
     }
 
     // PC-10: Consultar sin sesión
@@ -515,5 +533,115 @@ class UsuarioControllerTest {
                 1L,
                 new ActualizarPerfilRequest("", "Sevilla")
         );
+    }
+
+    // PRUEBAS DEL SISTEMA DE ROLES
+
+    // PC-20: Registro de una cuenta comercial
+    @Test
+    void registrarEstablecimientoCorrectamente() throws Exception {
+
+        String datos = """
+                {
+                    "nombre": "Establecimiento Test",
+                    "email": "establecimiento@example.com",
+                    "password": "Password123",
+                    "rol": "ESTABLECIMIENTO"
+                }
+                """;
+
+        when(usuarioService.registrarUsuario(
+                any(RegistroUsuarioRequest.class)))
+                .thenReturn(2L);
+
+        mockMvc.perform(post("/api/usuarios/registro")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(datos))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.mensaje")
+                        .value("Usuario registrado correctamente"))
+                .andExpect(jsonPath("$.id").value(2));
+
+        verify(usuarioService).registrarUsuario(
+                argThat(request ->
+                        request.getRol() == RolUsuario.ESTABLECIMIENTO)
+        );
+    }
+
+    // PC-21: Inicio de sesión como establecimiento
+    @Test
+    void iniciarSesionComoEstablecimiento() throws Exception {
+
+        when(usuarioService.comprobarCredenciales(
+                any(LoginUsuarioRequest.class)))
+                .thenReturn(2L);
+
+        when(usuarioService.obtenerRol(2L))
+                .thenReturn(RolUsuario.ESTABLECIMIENTO);
+
+        MvcResult resultado = mockMvc.perform(
+                        post("/api/usuarios/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(datosLogin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensaje")
+                        .value("Inicio de sesión correcto"))
+                .andExpect(jsonPath("$.usuarioId").value(2))
+                .andExpect(jsonPath("$.rol")
+                        .value("ESTABLECIMIENTO"))
+                .andReturn();
+
+        HttpSession sesion =
+                resultado.getRequest().getSession(false);
+
+        assertNotNull(sesion);
+        assertEquals(2L, sesion.getAttribute("usuarioId"));
+
+        verify(usuarioService).obtenerRol(2L);
+    }
+
+    // PC-22: Consultar una sesión de establecimiento
+    @Test
+    void comprobarSesionEstablecimiento() throws Exception {
+
+        MockHttpSession sesion = new MockHttpSession();
+
+        sesion.setAttribute("usuarioId", 2L);
+
+        when(usuarioService.obtenerRol(2L))
+                .thenReturn(RolUsuario.ESTABLECIMIENTO);
+
+        mockMvc.perform(get("/api/usuarios/sesion")
+                        .session(sesion))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.autenticado").value(true))
+                .andExpect(jsonPath("$.usuarioId").value(2))
+                .andExpect(jsonPath("$.rol")
+                        .value("ESTABLECIMIENTO"));
+
+        verify(usuarioService).obtenerRol(2L);
+    }
+
+    // PC-23: Invalidar la sesión de un usuario inexistente
+    @Test
+    void comprobarSesionUsuarioInexistente() throws Exception {
+
+        MockHttpSession sesion = new MockHttpSession();
+
+        sesion.setAttribute("usuarioId", 999L);
+
+        when(usuarioService.obtenerRol(999L))
+                .thenThrow(new IllegalArgumentException(
+                        "El usuario no existe"));
+
+        mockMvc.perform(get("/api/usuarios/sesion")
+                        .session(sesion))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.autenticado").value(false))
+                .andExpect(jsonPath("$.rol").doesNotExist());
+
+        assertTrue(sesion.isInvalid());
+
+        verify(usuarioService).obtenerRol(999L);
     }
 }

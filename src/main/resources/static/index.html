@@ -48,10 +48,12 @@
     <section class="registro" id="registro">
         <h2>Únete a FoodRoute</h2>
 
+
         <p>
-            Crea tu cuenta para compartir tus experiencias
-            gastronómicas y valorar restaurantes.
+            Crea tu cuenta para compartir experiencias gastronómicas
+            o gestionar tus propios establecimientos.
         </p>
+
 
         <form id="formRegistro">
 
@@ -89,7 +91,25 @@
                         required
                 >
             </div>
+            <div class="campo-formulario">
 
+                <label for="rolRegistro">Tipo de cuenta</label>
+
+                <select id="rolRegistro" name="rol" required>
+                    <option value="USUARIO" selected>
+                        Usuario particular
+                    </option>
+                    <option value="ESTABLECIMIENTO">
+                        Establecimiento
+                    </option>
+                </select>
+
+                <p class="ayuda-rol" id="descripcionRolRegistro">
+                    Descubre restaurantes y comparte tus experiencias
+                    gastronómicas.
+                </p>
+
+            </div>
             <button type="submit">Crear cuenta</button>
 
             <p id="mensajeRegistro" role="status" aria-live="polite"></p>
@@ -136,6 +156,8 @@
         <div id="panelSesion" hidden>
             <p>Has iniciado sesión en FoodRoute.</p>
 
+            <p class="indicador-rol" id="rolSesion"></p>
+
             <div class="acciones-sesion">
 
                 <button type="button" id="botonPerfil">
@@ -165,6 +187,8 @@
 
         <div class="informacion-perfil">
             <h3 id="nombrePerfilCabecera"></h3>
+
+            <p class="indicador-rol" id="rolPerfil"></p>
 
             <p id="ciudadPerfilCabecera"></p>
 

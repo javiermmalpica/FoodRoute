@@ -20,7 +20,7 @@ Este proyecto se desarrolla como parte del Proyecto Intermodular del Ciclo Forma
 - **Protección de contraseñas:** almacenamiento mediante hash BCrypt.
 - **Validación de usuarios:** prevención del registro de correos electrónicos duplicados.
 - **Inicio y cierre de sesión:** autenticación mediante sesiones HTTP.
-- **Publicación de reseñas:** los usuarios autenticados pueden valorar restaurantes.
+- **Publicación de reseñas:** los usuarios autenticados pueden valorar restaurantes (desde el Sprint 2, únicamente las cuentas particulares).
 - **Valoraciones:** puntuaciones de 1 a 5 estrellas almacenadas en MySQL.
 - **Consulta de reseñas:** visualización de los comentarios publicados por otros usuarios.
 - **Puntuación media:** cálculo y visualización de la valoración media de cada restaurante.
@@ -37,6 +37,11 @@ Este proyecto se desarrolla como parte del Proyecto Intermodular del Ciclo Forma
 - **Privacidad del perfil:** acceso restringido mediante sesiones HTTP y exclusión del hash de la contraseña de las respuestas de la API.
 - **Validaciones adicionales:** comprobación de los datos recibidos durante la actualización del perfil.
 - **Diseño adaptable:** adaptación de la interfaz del perfil a dispositivos móviles.
+- **Sistema de roles:** registro de cuentas particulares (`USUARIO`) y comerciales (`ESTABLECIMIENTO`).
+- **Interfaz según el rol:** identificación del tipo de cuenta en la sesión y el perfil; formulario de publicación de reseñas reservado a usuarios particulares.
+- **Autorización en el backend:** comprobación del rol en el controlador y en el servicio de reseñas.
+- **Validación de roles:** rechazo de roles desconocidos, nulos y valores numéricos, incluso cuando se envían como texto.
+- **Modelo de propiedad:** relación opcional entre restaurantes y sus propietarios, preparada para la futura gestión de establecimientos.
 
 ## 🛠️ Tecnologías utilizadas
 
@@ -47,6 +52,7 @@ Este proyecto se desarrolla como parte del Proyecto Intermodular del Ciclo Forma
 - Spring Data JPA
 - Hibernate
 - Spring Security
+- Jackson 3
 - BCrypt
 - API REST
 - Maven
@@ -133,7 +139,7 @@ La aplicación sigue una arquitectura por capas que separa las responsabilidades
 Para ejecutar el proyecto en un entorno local es necesario disponer de:
 
 - JDK 25.
-- MySQL 8.
+- MySQL 8.0.16 o posterior (para la aplicación efectiva de restricciones CHECK).
 - Maven o el Maven Wrapper incluido en el proyecto.
 - Un IDE compatible con Java, como IntelliJ IDEA.
 - Git para clonar el repositorio.
@@ -168,37 +174,60 @@ La tabla `usuarios` contiene los siguientes campos:
 | `nombre` | VARCHAR(100) | Nombre del usuario. |
 | `email` | VARCHAR(150) | Correo electrónico único. |
 | `ciudad` | VARCHAR(100) | Ciudad del usuario, de carácter opcional. |
+| `rol` | VARCHAR(20) | Obligatorio; `USUARIO` por defecto o `ESTABLECIMIENTO`. |
 | `password_hash` | VARCHAR(255) | Contraseña protegida mediante BCrypt. |
 | `fecha_registro` | TIMESTAMP | Fecha de creación de la cuenta. |
 
-El script incorpora tres restaurantes de ejemplo:
+La restricción `chk_usuario_rol` limita los roles admitidos. La tabla `restaurantes` incorpora `propietario_id` (`BIGINT`, opcional), con la clave foránea `fk_restaurante_propietario` hacia `usuarios.id`. Un usuario puede estar relacionado con varios restaurantes y cada restaurante tiene como máximo un propietario. La comprobación de que el propietario es un establecimiento se incorporará en el backend de gestión de restaurantes.
+
+El orden de creación de las tablas es `usuarios`, `restaurantes` y `resenas`.
+
+El script incorpora tres restaurantes de ejemplo, sin propietario asignado:
 
 - La Pizza de Sevilla.
 - El Rincón del Tapeo.
 - Burger House.
 
-### Migración desde el Sprint 1
+### Migración desde versiones anteriores
 
-Si la base de datos fue creada durante el Sprint 1, es necesario incorporar la nueva columna `ciudad` a la tabla `usuarios`.
+En una instalación nueva no es necesario aplicar estas migraciones: `foodroute.sql` incorpora la estructura actual. `CREATE TABLE IF NOT EXISTS` no actualiza tablas existentes.
 
-Ejecutar la siguiente instrucción únicamente si dicha columna todavía no existe:
+Antes de migrar una base de datos existente, realizar una copia de seguridad y comprobar su estructura:
 
 ```sql
 USE foodroute;
+DESCRIBE usuarios;
+DESCRIBE restaurantes;
+SHOW CREATE TABLE usuarios;
+SHOW CREATE TABLE restaurantes;
+```
 
+Si falta la columna `ciudad` (versiones del Sprint 1), ejecutar:
+
+```sql
 ALTER TABLE usuarios
 ADD COLUMN ciudad VARCHAR(100) NULL AFTER email;
 ```
 
-Para comprobar la estructura de la tabla:
+Si falta la columna `rol` y su restricción, ejecutar:
 
 ```sql
-DESCRIBE usuarios;
+ALTER TABLE usuarios
+    ADD COLUMN rol VARCHAR(20) NOT NULL DEFAULT 'USUARIO' AFTER ciudad,
+    ADD CONSTRAINT chk_usuario_rol
+        CHECK (rol IN ('USUARIO', 'ESTABLECIMIENTO'));
 ```
 
-Esta modificación conserva los usuarios y las reseñas existentes.
+Si falta la columna `propietario_id` y su clave foránea, ejecutar:
 
-En una instalación nueva no es necesario realizar esta migración, ya que el archivo `foodroute.sql` incorpora directamente la columna.
+```sql
+ALTER TABLE restaurantes
+    ADD COLUMN propietario_id BIGINT NULL,
+    ADD CONSTRAINT fk_restaurante_propietario
+        FOREIGN KEY (propietario_id) REFERENCES usuarios(id);
+```
+
+Cada bloque debe ejecutarse únicamente si faltan sus elementos. Si una migración se aplicó parcialmente, añadir solo los elementos pendientes. Los usuarios existentes reciben el rol `USUARIO` al añadir la columna y los restaurantes existentes conservan sus datos con propietario nulo. No es necesario eliminar tablas ni registros.
 
 ### Crear el usuario de conexión de la aplicación
 
@@ -241,6 +270,8 @@ spring.datasource.password=${DB_PASSWORD}
 
 spring.jpa.hibernate.ddl-auto=validate
 spring.jpa.show-sql=true
+
+spring.jackson.datatype.enum.fail-on-numbers-for-enums=true
 ```
 
 **Para configurar `DB_PASSWORD` en IntelliJ IDEA:**
@@ -265,7 +296,7 @@ git clone https://github.com/javiermmalpica/FoodRoute.git
 2. Abrir el proyecto en IntelliJ IDEA.
 3. Configurar el JDK 25.
 4. Iniciar MySQL y ejecutar el script `foodroute.sql`.
-5. Si se utiliza una base de datos del Sprint 1, comprobar si es necesario aplicar la migración.
+5. Si se utiliza una base de datos de una versión anterior, aplicar únicamente las migraciones pendientes.
 6. Crear el usuario de conexión y configurar la variable `DB_PASSWORD`.
 7. Ejecutar la clase `FoodrouteApplication`.
 8. Abrir en el navegador:
@@ -280,15 +311,40 @@ La aplicación dispone de endpoints para consultar restaurantes y gestionar usua
 |---|---|---|---|---|
 | GET | `/api/restaurantes` | Consultar restaurantes | No | No |
 | GET | `/api/csrf` | Obtener el token CSRF | No | No |
-| POST | `/api/usuarios/registro` | Registrar usuario | No | Sí |
+| POST | `/api/usuarios/registro` | Registrar cuenta particular o comercial | No | Sí |
 | POST | `/api/usuarios/login` | Iniciar sesión | No | Sí |
 | POST | `/api/usuarios/logout` | Cerrar sesión | No | Sí |
-| GET | `/api/usuarios/sesion` | Comprobar sesión | Sí | No |
+| GET | `/api/usuarios/sesion` | Comprobar sesión y recuperar el rol | Sí | No |
 | GET | `/api/usuarios/perfil` | Consultar el perfil personal | Sí | No |
 | PUT | `/api/usuarios/perfil` | Actualizar el perfil personal | Sí | Sí |
-| POST | `/api/resenas` | Publicar una reseña | Sí | Sí |
+| POST | `/api/resenas` | Publicar una reseña (solo rol USUARIO) | Sí | Sí |
 | GET | `/api/resenas/restaurante/{restauranteId}` | Consultar las reseñas de un restaurante | No | No |
 | GET | `/api/resenas/mis-resenas` | Consultar las reseñas propias | Sí | No |
+
+### Ejemplo de registro con rol
+
+```json
+{
+    "nombre": "Establecimiento Ejemplo",
+    "email": "establecimiento@example.com",
+    "password": "CONTRASENA_DE_EJEMPLO",
+    "rol": "ESTABLECIMIENTO"
+}
+```
+
+Enviar mediante `POST /api/usuarios/registro` con `Content-Type: application/json`, token CSRF válido y la cookie de sesión asociada al token. El rol omitido se interpreta como `USUARIO`; un rol explícitamente nulo o inválido devuelve HTTP 400. La respuesta de registro conserva el mensaje y el identificador de la cuenta creada (HTTP 201).
+
+El inicio de sesión devuelve `mensaje`, `usuarioId` y `rol`. La consulta `GET /api/usuarios/sesion` devuelve, cuando existe una sesión válida:
+
+```json
+{
+    "autenticado": true,
+    "usuarioId": 1,
+    "rol": "USUARIO"
+}
+```
+
+Si no existe una sesión válida, devuelve HTTP 401 con `autenticado: false`.
 
 ### Ejemplo de actualización del perfil
 
@@ -321,7 +377,7 @@ X-CSRF-TOKEN: TOKEN_CSRF_VALIDO
 
 La petición debe incluir la cookie de sesión correspondiente al usuario autenticado.
 
-El correo electrónico y la contraseña no pueden modificarse mediante este endpoint.
+El correo electrónico, la contraseña y el rol no pueden modificarse mediante este endpoint.
 
 ### Códigos de respuesta HTTP
 
@@ -331,7 +387,7 @@ El correo electrónico y la contraseña no pueden modificarse mediante este endp
 | 201 Created | Usuario o reseña creados correctamente. |
 | 400 Bad Request | Datos inválidos o errores de validación. |
 | 401 Unauthorized | Usuario no autenticado o credenciales incorrectas. |
-| 403 Forbidden | Token CSRF ausente o inválido. |
+| 403 Forbidden | Token CSRF ausente o inválido, o rol sin permisos para la operación. |
 
 ## 🔐 Seguridad
 
@@ -374,6 +430,21 @@ Las peticiones protegidas realizadas sin un token válido son rechazadas con un 
 El frontend incluye una función reutilizable denominada `fetchConCsrf()` para facilitar el envío de estas peticiones.
 
 La comprobación de la autenticación y del acceso a los datos personales continúa realizándose mediante las sesiones HTTP en los controladores.
+
+### Roles y autorización
+
+| Operación disponible | Visitante | USUARIO | ESTABLECIMIENTO |
+|---|---|---|---|
+| Consultar restaurantes y reseñas públicas | Sí | Sí | Sí |
+| Consultar y editar el perfil propio | No | Sí | Sí |
+| Consultar el historial propio de reseñas | No | Sí | Sí |
+| Publicar reseñas | No | Sí | No |
+
+La gestión de restaurantes propios todavía no está implementada. El registro comercial no permite apropiarse de restaurantes existentes.
+
+El frontend adapta la interfaz al rol, pero la autorización efectiva se realiza en el servidor. `ResenaController` recupera el identificador desde la sesión y consulta el rol almacenado a través de `UsuarioService`. `ResenaService` vuelve a comprobar el rol antes de consultar el restaurante y guardar una reseña. Una cuenta sin permisos recibe HTTP 403; una sesión no válida recibe HTTP 401 en la comprobación de sesión y en el control de publicación.
+
+Jackson 3 rechaza los roles numéricos mediante `spring.jackson.datatype.enum.fail-on-numbers-for-enums=true`. Se ha verificado el rechazo de `1`, `"1"` y `"ADMIN"`. El servicio de registro rechaza el rol nulo. Los valores admitidos son `USUARIO` y `ESTABLECIMIENTO`.
 
 ### Validación del perfil
 
@@ -426,6 +497,8 @@ Durante el desarrollo del segundo incremento se han comprobado:
 
 Se han superado satisfactoriamente las 23 pruebas funcionales realizadas específicamente sobre el módulo de perfiles.
 
+Además, se han superado las 21 comprobaciones funcionales de roles y autorización (14 de registro y gestión de roles y 7 de autorización): registro de ambos tipos de cuenta, persistencia del rol, recuperación de sesión, adaptación de la interfaz, rechazo de roles inválidos, publicación permitida a particulares y bloqueada a establecimientos y visitantes, protección CSRF, lectura pública y verificación final de los registros en MySQL.
+
 ### Pruebas automatizadas
 
 Durante el Sprint 2 se han incorporado pruebas automatizadas utilizando JUnit, Mockito, MockMvc y Spring Security Test.
@@ -434,18 +507,18 @@ Las pruebas permiten comprobar la lógica de negocio, las respuestas HTTP, las v
 
 | Clase de prueba | Pruebas | Superadas |
 |---|---:|---:|
-| UsuarioServiceTest | 25 | 25 |
-| ResenaServiceTest | 20 | 20 |
-| UsuarioControllerTest | 19 | 19 |
-| ResenaControllerTest | 16 | 16 |
+| UsuarioServiceTest | 33 | 33 |
+| ResenaServiceTest | 23 | 23 |
+| UsuarioControllerTest | 23 | 23 |
+| ResenaControllerTest | 20 | 20 |
 | RestauranteControllerTest | 4 | 4 |
-| SecurityConfigTest | 21 | 21 |
+| SecurityConfigTest | 31 | 31 |
 | FoodrouteApplicationTests | 1 | 1 |
-| **Total** | **106** | **106** |
+| **Total** | **135** | **135** |
 
-**Última ejecución conjunta verificada:** 16/12/2026.
+**Última ejecución conjunta verificada:** 17/12/2026.
 
-**Resultado:** 106 pruebas superadas y 0 fallos.
+**Resultado:** 135 pruebas superadas y 0 fallos.
 
 ### Evolución de las pruebas automatizadas
 
@@ -455,12 +528,13 @@ Las pruebas permiten comprobar la lógica de negocio, las respuestas HTTP, las v
 | Incorporación de pruebas de servicios y controladores | 55 |
 | Incorporación de la protección CSRF | 68 |
 | Incorporación del módulo de perfiles | 106 |
+| Sistema de roles y autorización | 135 |
 
 ### Ejecutar las pruebas desde IntelliJ IDEA
 
 1. Iniciar MySQL.
 2. Comprobar que el esquema de la base de datos está actualizado.
-3. Configurar la variable de entorno `DB_PASSWORD` en la configuración de ejecución de las pruebas.
+3. Configurar la variable de entorno `DB_PASSWORD` en la configuración JUnit que ejecuta todas las pruebas (es independiente de la configuración de la aplicación y de las clases individuales).
 4. Localizar el paquete `com.foodroute` dentro de `src/test/java`.
 5. Hacer clic derecho sobre el paquete.
 6. Seleccionar **Run 'All in foodroute'** o la opción equivalente para ejecutar todas las pruebas del paquete.
@@ -491,8 +565,7 @@ Con el JDK 25 seleccionado, MySQL iniciado y la variable de entorno `DB_PASSWORD
 
 Durante el resto del Sprint 2 y los siguientes incrementos está previsto incorporar:
 
-- Roles de usuario y perfiles de establecimientos.
-- Gestión de restaurantes.
+- Gestión de restaurantes propios por cuentas de establecimiento (alta, consulta, edición y eliminación con comprobación de propiedad).
 - Filtros de búsqueda avanzados.
 - Restaurantes favoritos.
 - Edición y eliminación de reseñas propias.
@@ -515,11 +588,11 @@ Además, se ha incorporado un script SQL para facilitar la preparación de la ba
 
 Hasta el momento se han incorporado pruebas automatizadas, protección CSRF y un módulo de perfiles personales que permite consultar y editar los datos del usuario, visualizar sus estadísticas y acceder a su historial de reseñas.
 
-Se ha actualizado el esquema de la base de datos para almacenar la ciudad de los usuarios.
+Se ha actualizado el esquema de la base de datos para almacenar la ciudad y el rol de los usuarios y la relación opcional de propiedad de los restaurantes. Se han incorporado las cuentas comerciales y la autorización de publicación de reseñas. La gestión de restaurantes propios sigue pendiente.
 
-La última ejecución conjunta ha finalizado satisfactoriamente con 106 pruebas automatizadas superadas.
+La última ejecución conjunta ha finalizado satisfactoriamente con 135 pruebas automatizadas superadas el 17/12/2026.
 
-El proyecto continúa en desarrollo y las funcionalidades previstas se incorporarán progresivamente durante el resto del incremento.
+El proyecto continúa en desarrollo y las funcionalidades previstas se incorporarán progresivamente durante el resto del incremento. El script actualizado está preparado para instalaciones nuevas; queda pendiente verificarlo sobre una base de datos vacía.
 
 ## 👨‍💻 Autor
 

@@ -1,11 +1,13 @@
-
 package com.foodroute.dto;
+
+import com.foodroute.model.RolUsuario;
 
 public class RegistroUsuarioRequest {
 
     private String nombre;
     private String email;
     private String password;
+    private RolUsuario rol = RolUsuario.USUARIO;
 
     public RegistroUsuarioRequest() {
     }
@@ -32,5 +34,13 @@ public class RegistroUsuarioRequest {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public RolUsuario getRol() {
+        return rol;
+    }
+
+    public void setRol(RolUsuario rol) {
+        this.rol = rol;
     }
 }

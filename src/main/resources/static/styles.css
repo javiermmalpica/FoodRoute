@@ -403,3 +403,75 @@ p {
         width: 100%;
     }
 }
+/* =========================================
+   ROLES Y TIPOS DE CUENTA
+   ========================================= */
+
+/* Selector del tipo de cuenta */
+#rolRegistro {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    background-color: #ffffff;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+/* Selector al recibir el foco */
+#rolRegistro:focus {
+    outline: none;
+    border-color: #e76f31;
+    box-shadow: 0 0 0 3px rgba(231, 111, 49, 0.15);
+}
+
+/* Descripción del tipo de cuenta */
+.ayuda-rol {
+    margin-top: 8px;
+    padding: 12px;
+    background-color: #fff8f2;
+    border-left: 3px solid #e76f31;
+    border-radius: 6px;
+    color: #555;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+/* Indicador del rol del usuario */
+.indicador-rol {
+    display: inline-block;
+    padding: 7px 14px;
+    margin: 8px 0;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* Indicador de usuario particular */
+.rol-usuario {
+    background-color: #e8f5e9;
+    color: #2e7d32;
+}
+
+/* Indicador de establecimiento */
+.rol-establecimiento {
+    background-color: #fff0e5;
+    color: #c65422;
+}
+
+/* Ocultar indicadores sin contenido */
+.indicador-rol:empty {
+    display: none;
+}
+
+/* Adaptación a dispositivos móviles */
+@media (max-width: 600px) {
+    #rolRegistro {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .ayuda-rol {
+        font-size: 13px;
+    }
+}
